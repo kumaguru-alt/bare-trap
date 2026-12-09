@@ -67,7 +67,7 @@
   .sheethead{font-size:18px;margin:8px 0 -4px;font-weight:700}
   .list-card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06)}
   .list-top{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .list-top + .list-top{border-bottom:0}
+  .list-top:last-child{border-bottom:0}
   .tag{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;flex:none;min-width:64px}
   .lead2{font-size:16px;font-weight:700;flex:1;min-width:0}
   .lead2.empty-name{color:#a3acbb;font-weight:400}
@@ -198,11 +198,10 @@
         '<p class="label">集結英雄</p>'+
         '<div class="heroes">'+heroes+'</div>'+
       '</div>'+
-      (gi === 0 ?
       '<div class="section" style="padding-top:0">'+
         '<p class="label">乗り英雄</p>'+
         '<div class="heroes riders">'+riders+'</div>'+
-      '</div>' : '')+
+      '</div>'+
     '</section>';
   }
 
@@ -254,7 +253,7 @@
         html += '<section class="list-card">'+
           '<div class="list-top"><span class="tag">集結主</span><span class="lead2'+(leader ? '' : ' empty-name')+'">'+(leader ? esc(g.leader) : '未入力')+'</span></div>'+
           '<div class="list-top"><span class="tag">集結英雄</span><div class="chips">'+heroes+'</div></div>'+
-          (gi === 0 ? '<div class="list-top"><span class="tag">乗り英雄</span><div class="chips">'+riders+'</div></div>' : '')+
+          '<div class="list-top"><span class="tag">乗り英雄</span><div class="chips">'+riders+'</div></div>'+
         '</section>';
       });
     });
@@ -273,7 +272,7 @@
         out.push('');
         out.push('■ 集結' + (gi + 1) + '　集結主：' + (norm(g.leader) || '（名前なし）'));
         out.push('集結英雄：' + g.heroes.map(function(h){ return norm(h) || '未入力'; }).join(' / '));
-        if (gi === 0) out.push('乗り英雄：' + g.riders.map(function(h){ return norm(h) || '未入力'; }).join(' / '));
+        out.push('乗り英雄：' + g.riders.map(function(h){ return norm(h) || '未入力'; }).join(' / '));
       });
       return out.join('\n');
     }).join('\n\n');
