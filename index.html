@@ -29,19 +29,18 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v7";
-  var DEFAULT_RIDERS = ["ジェシー", "ジャセル", "ソユン", "", ""];
+  var SK = "kumawana_v8";
   var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
   var statusText = "";
   var syncTimer = null;
 
-  function defaultRiders(){
-    return DEFAULT_RIDERS.slice();
+  function emptyRiders(){
+    return ["", "", "", "", ""];
   }
   function newG(leader){
-    return { leader: leader || "", heroes: ["","",""], riders: defaultRiders(), manualPlan: {} };
+    return { leader: leader || "", heroes: ["","",""], riders: emptyRiders(), manualPlan: {} };
   }
   function newS(i){
     return { name: "熊罠" + (i+1), groups: [newG("")] };
@@ -58,10 +57,8 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       gs = gs.map(function(g){
         var hs = Array.isArray(g && g.heroes) ? g.heroes.slice(0,3) : ["","",""];
         while(hs.length<3) hs.push("");
-        var rs = Array.isArray(g && g.riders) ? g.riders.slice(0,5) : defaultRiders();
+        var rs = Array.isArray(g && g.riders) ? g.riders.slice(0,5) : emptyRiders();
         while(rs.length<5) rs.push("");
-        var hasAnyRider = rs.some(function(x){ return String(x || "").trim() !== ""; });
-        if (!hasAnyRider) rs = defaultRiders();
         var mp = (g && g.manualPlan && typeof g.manualPlan === "object") ? g.manualPlan : {};
         return { leader: (g && g.leader) || "", heroes: hs, riders: rs, manualPlan: mp };
       });
@@ -140,7 +137,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       });
   }
 
-  // 乗り手ごとの乗り先（m -> t）で、mの中でもtの中でも重複しにくいように割り当て
+  // 各熊罠(sheet)内で独立して割り当て・重複判定を行う
   function calc(sh){
     var gs = sh.groups;
     var n = gs.length;
@@ -155,22 +152,23 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 
     var usedInTarget = Array.from({length: n}, function(){ return {}; });
     var usedByRider = Array.from({length: n}, function(){ return {}; });
-    var assignMap = {}; // key: m + "_" + t -> hero
+    var assignMap = {};
 
-    // まず「乗り手mが自分のプールから重複なしで取れるもの」を優先
     for (var m = 0; m < n; m++) {
       for (var t = 0; t < n; t++) {
         if (t === m) continue;
         var manualKey = m + "_" + t;
-        var manualVal = (gs[m] && gs[m].manualPlan && gs[m].manualPlan[t]) || "";
-        if (manualVal && pools[m].indexOf(manualVal) !== -1) {
+        var hasManual = gs[m] && gs[m].manualPlan && Object.prototype.hasOwnProperty.call(gs[m].manualPlan, t);
+        if (hasManual) {
+          var manualVal = gs[m].manualPlan[t] || "";
           assignMap[manualKey] = manualVal;
-          usedInTarget[t][manualVal] = true;
-          usedByRider[m][manualVal] = true;
+          if (manualVal) {
+            usedInTarget[t][manualVal] = true;
+            usedByRider[m][manualVal] = true;
+          }
           continue;
         }
         var pick = "";
-        // 1. 乗り手自身も使っておらず、乗り先でも使われていない英雄
         for (var k = 0; k < pools[m].length; k++) {
           var c1 = pools[m][k];
           if (!usedByRider[m][c1] && !usedInTarget[t][c1]) {
@@ -180,7 +178,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
             break;
           }
         }
-        // 2. 乗り先で使われていない英雄
         if (!pick) {
           for (var k2 = 0; k2 < pools[m].length; k2++) {
             var c2 = pools[m][k2];
@@ -191,7 +188,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
             }
           }
         }
-        // 3. 乗り手自身が使っていない英雄
         if (!pick) {
           for (var k3 = 0; k3 < pools[m].length; k3++) {
             var c3 = pools[m][k3];
@@ -202,7 +198,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
             }
           }
         }
-        // 4. どうしても被る場合は先頭
         if (!pick && pools[m].length) {
           pick = pools[m][0];
         }
@@ -210,7 +205,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       }
     }
 
-    // 重複判定
+    // 同一熊罠内でのみ重複カウント
     var riderHeroCount = Array.from({length: n}, function(){ return {}; });
     var targetHeroCount = Array.from({length: n}, function(){ return {}; });
     for (var m2 = 0; m2 < n; m2++) {
@@ -240,7 +235,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   }
 
   function renderSelect(m, t, currentHero, pool){
-    var opts = ['<option value="">未入力</option>'];
+    var opts = ['<option value="">無し（空欄）</option>'];
     var list = pool.slice();
     if (currentHero && list.indexOf(currentHero) === -1) list.unshift(currentHero);
     list.forEach(function(h){
@@ -285,9 +280,9 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
           h += '<input class="in" placeholder="英雄'+(hi+1)+'" value="'+esc(g.heroes[hi])+'" oninput="window.__heroLive('+gi+','+hi+',this.value)" onchange="window.__hero('+gi+','+hi+',this.value)">';
         });
         h += '</div>';
-        h += '<div class="lbl">乗り英雄</div><div style="display:grid;gap:6px">';
+        h += '<div class="lbl">乗り英雄（空欄でも可）</div><div style="display:grid;gap:6px">';
         [0,1,2,3,4].forEach(function(ri){
-          h += '<input class="in" placeholder="乗り英雄'+(ri+1)+'" value="'+esc(g.riders[ri])+'" oninput="window.__riderLive('+gi+','+ri+',this.value)" onchange="window.__rider('+gi+','+ri+',this.value)">';
+          h += '<input class="in" placeholder="乗り英雄'+(ri+1)+'（任意）" value="'+esc(g.riders[ri])+'" oninput="window.__riderLive('+gi+','+ri+',this.value)" onchange="window.__rider('+gi+','+ri+',this.value)">';
         });
         h += '</div></div>';
       });
@@ -298,7 +293,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         s.groups.forEach(function(g){
           h += '<div class="box"><div><b>集結主：</b>'+esc(tr(g.leader)||"未入力")+'</div>';
           h += '<div class="lbl">集結英雄：'+esc(g.heroes.map(tr).filter(Boolean).join(" / ")||"未入力")+'</div>';
-          h += '<div class="lbl">乗り英雄：'+esc(g.riders.map(tr).filter(Boolean).join(" / ")||"未入力")+'</div></div>';
+          h += '<div class="lbl">乗り英雄：'+esc(g.riders.map(tr).filter(Boolean).join(" / ")||"無し")+'</div></div>';
         });
       });
     } else {
@@ -310,7 +305,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       h += '<button onclick="window.__resetAuto()">↻ 自動編成し直す</button>';
       h += '</div>';
 
-      h += '<h3 style="margin:0">① 乗り先ごとの乗り手</h3>';
+      h += '<h3 style="margin:0">'+esc(sh.name)+' ① 乗り先ごとの乗り手</h3>';
       p.names.forEach(function(tn, ti){
         h += '<div class="box"><b>乗り先：'+esc(tn)+'</b>';
         if (!p.byT[ti].length) {
@@ -318,14 +313,14 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         }
         p.byT[ti].forEach(function(x){
           h += '<div class="card-item'+(x.dup?' dup':'')+'">';
-          h += '<div>乗り手：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※被りあり</span>':'')+'</div>';
+          h += '<div>乗り手：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※この熊罠内で被りあり</span>':'')+'</div>';
           h += renderSelect(x.m, x.t, x.hero, x.pool);
           h += '</div>';
         });
         h += '</div>';
       });
 
-      h += '<h3 style="margin:6px 0 0">② 集結主ごとの乗り先と英雄</h3>';
+      h += '<h3 style="margin:6px 0 0">'+esc(sh.name)+' ② 集結主ごとの乗り先と英雄</h3>';
       p.names.forEach(function(rn, ri){
         h += '<div class="box"><b>乗り手：'+esc(rn)+'</b>';
         if (!p.byR[ri].length) {
@@ -333,7 +328,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         }
         p.byR[ri].forEach(function(x){
           h += '<div class="card-item'+(x.dup?' dup':'')+'">';
-          h += '<div>乗り先：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※被りあり</span>':'')+'</div>';
+          h += '<div>乗り先：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※この熊罠内で被りあり</span>':'')+'</div>';
           h += renderSelect(x.m, x.t, x.hero, x.pool);
           h += '</div>';
         });
@@ -349,7 +344,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   window.__addSheet = function(){ db.push(newS(db.length)); cur = db.length-1; save(true, true); };
   window.__delSheet = function(){ if(db.length>1){ db.splice(cur,1); cur=0; save(true, true); } };
   window.__addGroup = function(){ db[cur].groups.push(newG("")); save(true, true); };
-  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db[cur].groups.splice(gi,1); save(true, true); } };
+  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db.splice(gi,1); save(true, true); } };
 
   window.__renameSheetLive = function(v){ db[cur].name = v; saveLocalOnly(); };
   window.__leaderLive = function(gi,v){ db[cur].groups[gi].leader = v; saveLocalOnly(); };
