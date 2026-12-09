@@ -93,8 +93,12 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
     statusText = "最新を取得中...";
     draw();
     fetch(GAS + "?t=" + Date.now())
-      .then(function(r){ return r.json(); })
-      .then(function(j){
+      .then(function(r){
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      })
+      .then(function(txt){
+        var j = JSON.parse(txt);
         if (j && j.ok && Array.isArray(j.data) && j.data.length) {
           db = fix(j.data);
           if (cur >= db.length) cur = 0;
@@ -105,8 +109,8 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
         }
         draw();
       })
-      .catch(function(){
-        statusText = "取得に失敗しました";
+      .catch(function(err){
+        statusText = "取得に失敗しました（" + (err && err.message ? err.message : "GAS公開設定を確認") + "）";
         draw();
       });
   }
@@ -218,7 +222,7 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
   window.__delSheet = function(){ if(db.length>1){ db.splice(cur,1); cur=0; save(true); } };
   window.__renameSheet = function(v){ db[cur].name = v; save(true); };
   window.__addGroup = function(){ db[cur].groups.push(newG("")); save(true); };
-  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db[cur].groups.splice(gi,1); save(true); } };
+  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db.splice(gi,1); save(true); } };
   window.__leader = function(gi,v){ db[cur].groups[gi].leader = v; save(true); };
   window.__hero = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; save(true); };
   window.__rider = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; save(true); };
