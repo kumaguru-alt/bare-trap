@@ -29,7 +29,8 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v8";
+  var SK = "kumawana_v9";
+  var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
@@ -137,7 +138,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       });
   }
 
-  // 各熊罠(sheet)内で独立して割り当て・重複判定を行う
   function calc(sh){
     var gs = sh.groups;
     var n = gs.length;
@@ -158,15 +158,19 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       for (var t = 0; t < n; t++) {
         if (t === m) continue;
         var manualKey = m + "_" + t;
-        var hasManual = gs[m] && gs[m].manualPlan && Object.prototype.hasOwnProperty.call(gs[m].manualPlan, t);
+        var hasManual = gs[m] && gs[m].manualPlan && Object.prototype.hasOwnProperty.call(gs[m].manualPlan, String(t));
         if (hasManual) {
-          var manualVal = gs[m].manualPlan[t] || "";
-          assignMap[manualKey] = manualVal;
+          var manualVal = gs[m].manualPlan[String(t)];
+          if (manualVal === NONE_VAL) {
+            assignMap[manualKey] = NONE_VAL;
+            continue;
+          }
           if (manualVal) {
+            assignMap[manualKey] = manualVal;
             usedInTarget[t][manualVal] = true;
             usedByRider[m][manualVal] = true;
+            continue;
           }
-          continue;
         }
         var pick = "";
         for (var k = 0; k < pools[m].length; k++) {
@@ -205,14 +209,13 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       }
     }
 
-    // 同一熊罠内でのみ重複カウント
     var riderHeroCount = Array.from({length: n}, function(){ return {}; });
     var targetHeroCount = Array.from({length: n}, function(){ return {}; });
     for (var m2 = 0; m2 < n; m2++) {
       for (var t2 = 0; t2 < n; t2++) {
         if (m2 === t2) continue;
         var h = assignMap[m2 + "_" + t2];
-        if (h) {
+        if (h && h !== NONE_VAL) {
           riderHeroCount[m2][h] = (riderHeroCount[m2][h] || 0) + 1;
           targetHeroCount[t2][h] = (targetHeroCount[t2][h] || 0) + 1;
         }
@@ -225,21 +228,24 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       for (var t3 = 0; t3 < n; t3++) {
         if (m3 === t3) continue;
         var heroVal = assignMap[m3 + "_" + t3] || "";
-        var isDup = Boolean(heroVal && (riderHeroCount[m3][heroVal] > 1 || targetHeroCount[t3][heroVal] > 1));
-        byT[t3].push({ m: m3, t: t3, who: names[m3], hero: heroVal, dup: isDup, pool: pools[m3] });
-        byR[m3].push({ m: m3, t: t3, who: names[t3], hero: heroVal, dup: isDup, pool: pools[m3] });
+        var isNone = (heroVal === NONE_VAL);
+        var displayHero = isNone ? "無し" : heroVal;
+        var isDup = Boolean(!isNone && heroVal && (riderHeroCount[m3][heroVal] > 1 || targetHeroCount[t3][heroVal] > 1));
+        byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: heroVal, dup: isDup, pool: pools[m3] });
+        byR[m3].push({ m: m3, t: t3, who: names[t3], hero: displayHero, rawHero: heroVal, dup: isDup, pool: pools[m3] });
       }
     }
 
     return { names: names, byT: byT, byR: byR };
   }
 
-  function renderSelect(m, t, currentHero, pool){
-    var opts = ['<option value="">無し（空欄）</option>'];
+  function renderSelect(m, t, rawHero, pool){
+    var noneSel = (rawHero === NONE_VAL) ? ' selected' : '';
+    var opts = ['<option value="' + NONE_VAL + '"' + noneSel + '>無し</option>'];
     var list = pool.slice();
-    if (currentHero && list.indexOf(currentHero) === -1) list.unshift(currentHero);
+    if (rawHero && rawHero !== NONE_VAL && list.indexOf(rawHero) === -1) list.unshift(rawHero);
     list.forEach(function(h){
-      var sel = (h === currentHero) ? ' selected' : '';
+      var sel = (h === rawHero) ? ' selected' : '';
       opts.push('<option value="' + esc(h) + '"' + sel + '>' + esc(h) + '</option>');
     });
     return '<select class="sel" onchange="window.__setManual(' + m + ',' + t + ',this.value)">' + opts.join('') + '</select>';
@@ -314,7 +320,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         p.byT[ti].forEach(function(x){
           h += '<div class="card-item'+(x.dup?' dup':'')+'">';
           h += '<div>乗り手：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※この熊罠内で被りあり</span>':'')+'</div>';
-          h += renderSelect(x.m, x.t, x.hero, x.pool);
+          h += renderSelect(x.m, x.t, x.rawHero, x.pool);
           h += '</div>';
         });
         h += '</div>';
@@ -329,7 +335,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         p.byR[ri].forEach(function(x){
           h += '<div class="card-item'+(x.dup?' dup':'')+'">';
           h += '<div>乗り先：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※この熊罠内で被りあり</span>':'')+'</div>';
-          h += renderSelect(x.m, x.t, x.hero, x.pool);
+          h += renderSelect(x.m, x.t, x.rawHero, x.pool);
           h += '</div>';
         });
         h += '</div>';
@@ -344,7 +350,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   window.__addSheet = function(){ db.push(newS(db.length)); cur = db.length-1; save(true, true); };
   window.__delSheet = function(){ if(db.length>1){ db.splice(cur,1); cur=0; save(true, true); } };
   window.__addGroup = function(){ db[cur].groups.push(newG("")); save(true, true); };
-  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db.splice(gi,1); save(true, true); } };
+  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db[cur].groups.splice(gi,1); save(true, true); } };
 
   window.__renameSheetLive = function(v){ db[cur].name = v; saveLocalOnly(); };
   window.__leaderLive = function(gi,v){ db[cur].groups[gi].leader = v; saveLocalOnly(); };
@@ -359,7 +365,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   window.__setManual = function(m, t, val){
     if (!db[cur] || !db[cur].groups[m]) return;
     if (!db[cur].groups[m].manualPlan) db[cur].groups[m].manualPlan = {};
-    db[cur].groups[m].manualPlan[t] = val;
+    db[cur].groups[m].manualPlan[String(t)] = val;
     save(true, true);
   };
 
