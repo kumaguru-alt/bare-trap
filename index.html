@@ -19,8 +19,10 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
 .lbl{font-size:12px;font-weight:700;color:#5c6678}
 .card-item{border:1px solid #e2e7f0;border-radius:10px;padding:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .card-item.dup{border-color:#e08a82;background:#fff5f4}
+.card-item.none-item{border-color:#e5d8b8;background:#fffdf7}
 select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inherit;font-weight:700;background:#fff;color:#1d2633}
 .warn-txt{font-size:12px;color:#b4433a;font-weight:700}
+.none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
 .msg{font-size:12px;color:#5c6678}
 </style>
 </head>
@@ -29,7 +31,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v9";
+  var SK = "kumawana_v10";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -138,6 +140,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       });
   }
 
+  // 「無し」より「英雄有り」を最優先し、候補が少ない枠から順に最適割り当てする
   function calc(sh){
     var gs = sh.groups;
     var n = gs.length;
@@ -154,6 +157,8 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     var usedByRider = Array.from({length: n}, function(){ return {}; });
     var assignMap = {};
 
+    // 1. 手動指定がある枠を先に反映
+    var slots = [];
     for (var m = 0; m < n; m++) {
       for (var t = 0; t < n; t++) {
         if (t === m) continue;
@@ -161,54 +166,78 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         var hasManual = gs[m] && gs[m].manualPlan && Object.prototype.hasOwnProperty.call(gs[m].manualPlan, String(t));
         if (hasManual) {
           var manualVal = gs[m].manualPlan[String(t)];
-          if (manualVal === NONE_VAL) {
-            assignMap[manualKey] = NONE_VAL;
-            continue;
-          }
-          if (manualVal) {
-            assignMap[manualKey] = manualVal;
+          assignMap[manualKey] = manualVal;
+          if (manualVal && manualVal !== NONE_VAL) {
             usedInTarget[t][manualVal] = true;
             usedByRider[m][manualVal] = true;
-            continue;
           }
+        } else {
+          slots.push({ m: m, t: t, key: manualKey, poolLen: pools[m].length });
         }
-        var pick = "";
-        for (var k = 0; k < pools[m].length; k++) {
-          var c1 = pools[m][k];
-          if (!usedByRider[m][c1] && !usedInTarget[t][c1]) {
-            pick = c1;
-            usedByRider[m][c1] = true;
-            usedInTarget[t][c1] = true;
-            break;
-          }
-        }
-        if (!pick) {
-          for (var k2 = 0; k2 < pools[m].length; k2++) {
-            var c2 = pools[m][k2];
-            if (!usedInTarget[t][c2]) {
-              pick = c2;
-              usedInTarget[t][c2] = true;
-              break;
-            }
-          }
-        }
-        if (!pick) {
-          for (var k3 = 0; k3 < pools[m].length; k3++) {
-            var c3 = pools[m][k3];
-            if (!usedByRider[m][c3]) {
-              pick = c3;
-              usedByRider[m][c3] = true;
-              break;
-            }
-          }
-        }
-        if (!pick && pools[m].length) {
-          pick = pools[m][0];
-        }
-        assignMap[manualKey] = pick;
       }
     }
 
+    // 2. 候補数が多い/少ない順ではなく、候補があるものを優先的に処理できるよう並び替え
+    slots.sort(function(a, b){
+      if (a.poolLen === 0 && b.poolLen > 0) return 1;
+      if (a.poolLen > 0 && b.poolLen === 0) return -1;
+      if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
+      if (a.m !== b.m) return a.m - b.m;
+      return a.t - b.t;
+    });
+
+    // 3. 「無し」より「英雄有り」を必ず優先して選択
+    for (var sIdx = 0; sIdx < slots.length; sIdx++) {
+      var sl = slots[sIdx];
+      var rm = sl.m;
+      var rt = sl.t;
+      var pool = pools[rm];
+
+      if (!pool || pool.length === 0) {
+        assignMap[sl.key] = NONE_VAL;
+        continue;
+      }
+
+      var pick = "";
+      // 最良: 乗り手自身も乗り先も未使用
+      for (var i1 = 0; i1 < pool.length; i1++) {
+        var h1 = pool[i1];
+        if (!usedByRider[rm][h1] && !usedInTarget[rt][h1]) {
+          pick = h1;
+          break;
+        }
+      }
+      // 次点: 乗り先で未使用
+      if (!pick) {
+        for (var i2 = 0; i2 < pool.length; i2++) {
+          var h2 = pool[i2];
+          if (!usedInTarget[rt][h2]) {
+            pick = h2;
+            break;
+          }
+        }
+      }
+      // 次点: 乗り手自身で未使用
+      if (!pick) {
+        for (var i3 = 0; i3 < pool.length; i3++) {
+          var h3 = pool[i3];
+          if (!usedByRider[rm][h3]) {
+            pick = h3;
+            break;
+          }
+        }
+      }
+      // 最後: 「無し」にせずプール内の先頭英雄を割り当て
+      if (!pick) {
+        pick = pool[0];
+      }
+
+      assignMap[sl.key] = pick;
+      usedByRider[rm][pick] = true;
+      usedInTarget[rt][pick] = true;
+    }
+
+    // 同一熊罠内での重複カウント
     var riderHeroCount = Array.from({length: n}, function(){ return {}; });
     var targetHeroCount = Array.from({length: n}, function(){ return {}; });
     for (var m2 = 0; m2 < n; m2++) {
@@ -227,12 +256,13 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     for (var m3 = 0; m3 < n; m3++) {
       for (var t3 = 0; t3 < n; t3++) {
         if (m3 === t3) continue;
-        var heroVal = assignMap[m3 + "_" + t3] || "";
-        var isNone = (heroVal === NONE_VAL);
-        var displayHero = isNone ? "無し" : heroVal;
-        var isDup = Boolean(!isNone && heroVal && (riderHeroCount[m3][heroVal] > 1 || targetHeroCount[t3][heroVal] > 1));
-        byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: heroVal, dup: isDup, pool: pools[m3] });
-        byR[m3].push({ m: m3, t: t3, who: names[t3], hero: displayHero, rawHero: heroVal, dup: isDup, pool: pools[m3] });
+        var heroVal = assignMap[m3 + "_" + t3] || NONE_VAL;
+        var isNone = (heroVal === NONE_VAL || !tr(heroVal));
+        var cleanVal = isNone ? NONE_VAL : heroVal;
+        var displayHero = isNone ? "無し" : cleanVal;
+        var isDup = Boolean(!isNone && (riderHeroCount[m3][cleanVal] > 1 || targetHeroCount[t3][cleanVal] > 1));
+        byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
+        byR[m3].push({ m: m3, t: t3, who: names[t3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
       }
     }
 
@@ -318,8 +348,10 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
           h += '<div class="card-item">他の集結主がいません</div>';
         }
         p.byT[ti].forEach(function(x){
-          h += '<div class="card-item'+(x.dup?' dup':'')+'">';
-          h += '<div>乗り手：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※この熊罠内で被りあり</span>':'')+'</div>';
+          var cls = x.dup ? ' dup' : (x.isNone ? ' none-item' : '');
+          var badge = x.dup ? ' <span class="warn-txt">※この熊罠内で被りあり</span>' : (x.isNone ? ' <span class="none-txt">※候補なし</span>' : '');
+          h += '<div class="card-item'+cls+'">';
+          h += '<div>乗り手：<b>'+esc(x.who)+'</b>'+badge+'</div>';
           h += renderSelect(x.m, x.t, x.rawHero, x.pool);
           h += '</div>';
         });
@@ -333,8 +365,10 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
           h += '<div class="card-item">乗り先がありません</div>';
         }
         p.byR[ri].forEach(function(x){
-          h += '<div class="card-item'+(x.dup?' dup':'')+'">';
-          h += '<div>乗り先：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※この熊罠内で被りあり</span>':'')+'</div>';
+          var cls = x.dup ? ' dup' : (x.isNone ? ' none-item' : '');
+          var badge = x.dup ? ' <span class="warn-txt">※この熊罠内で被りあり</span>' : (x.isNone ? ' <span class="none-txt">※候補なし</span>' : '');
+          h += '<div class="card-item'+cls+'">';
+          h += '<div>乗り先：<b>'+esc(x.who)+'</b>'+badge+'</div>';
           h += renderSelect(x.m, x.t, x.rawHero, x.pool);
           h += '</div>';
         });
