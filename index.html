@@ -26,12 +26,13 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v5";
+  var SK = "kumawana_v6";
   var DEFAULT_RIDERS = ["ジェシー", "ジャセル", "ソユン", "", ""];
   var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
   var statusText = "";
+  var syncTimer = null;
 
   function defaultRiders(){
     return DEFAULT_RIDERS.slice();
@@ -72,32 +73,47 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
   }
   function tr(v){ return String(v==null?"":v).trim(); }
 
-  function save(sync){
+  function setStatus(text){
+    statusText = text;
+    var el = document.getElementById("statusMsg");
+    if (el) el.textContent = statusText;
+  }
+
+  function saveLocalOnly(){
     try { localStorage.setItem(SK, JSON.stringify(db)); } catch(e){}
-    statusText = "保存済み";
-    draw();
+    setStatus("入力中（端末に保存済み）");
+  }
+
+  function pushToGas(){
+    try { localStorage.setItem(SK, JSON.stringify(db)); } catch(e){}
+    if (!GAS) { setStatus("端末に保存しました"); return; }
+    setStatus("共有保存中...");
+    fetch(GAS, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ data: db })
+    }).then(function(){
+      setStatus("共有データに保存しました");
+    }).catch(function(){
+      setStatus("端末に保存しました");
+    });
+  }
+
+  function save(sync, redraw){
+    try { localStorage.setItem(SK, JSON.stringify(db)); } catch(e){}
+    if (redraw) draw();
+    clearTimeout(syncTimer);
     if (sync && GAS) {
-      statusText = "共有保存中...";
-      draw();
-      fetch(GAS, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ data: db })
-      }).then(function(){
-        statusText = "共有データに保存しました";
-        draw();
-      }).catch(function(){
-        statusText = "端末に保存しました";
-        draw();
-      });
+      syncTimer = setTimeout(pushToGas, 250);
+    } else {
+      setStatus("保存済み");
     }
   }
 
   function pull(){
     if (!GAS) return;
-    statusText = "最新を取得中...";
-    draw();
+    setStatus("最新を取得中...");
     fetch(GAS + "?t=" + Date.now())
       .then(function(r){
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -109,15 +125,14 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
           db = fix(j.data);
           if (cur >= db.length) cur = 0;
           try { localStorage.setItem(SK, JSON.stringify(db)); } catch(e){}
-          statusText = "最新を反映しました";
+          draw();
+          setStatus("最新を反映しました");
         } else {
-          statusText = "共有データはまだ空です";
+          setStatus("共有データはまだ空です");
         }
-        draw();
       })
       .catch(function(err){
-        statusText = "取得に失敗しました（" + (err && err.message ? err.message : "GAS公開設定を確認") + "）";
-        draw();
+        setStatus("取得に失敗しました（" + (err && err.message ? err.message : "GAS公開設定を確認") + "）");
       });
   }
 
@@ -157,7 +172,7 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
     h += '<button class="'+(view==="list"?"on":"")+'" onclick="window.__setView(\'list\')">一覧</button>';
     h += '<button class="'+(view==="plan"?"on":"")+'" onclick="window.__setView(\'plan\')">編成</button>';
     h += '<button onclick="window.__pull()">↻ 最新を取得</button>';
-    h += '<span class="msg">'+esc(statusText)+'</span>';
+    h += '<span class="msg" id="statusMsg">'+esc(statusText)+'</span>';
     h += '</div>';
 
     if (view === "edit") {
@@ -169,23 +184,23 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
       h += '</div>';
 
       h += '<div class="box"><div class="lbl">熊罠名</div><div style="display:flex;gap:8px">';
-      h += '<input class="in" value="'+esc(sh.name)+'" onchange="window.__renameSheet(this.value)">';
+      h += '<input class="in" value="'+esc(sh.name)+'" oninput="window.__renameSheetLive(this.value)" onchange="window.__renameSheet(this.value)">';
       if (db.length > 1) h += '<button onclick="window.__delSheet()">削除</button>';
       h += '</div></div>';
 
       sh.groups.forEach(function(g, gi){
         h += '<div class="box">';
-        h += '<div class="head"><span>集結主</span><input value="'+esc(g.leader)+'" placeholder="名前" onchange="window.__leader('+gi+',this.value)">';
+        h += '<div class="head"><span>集結主</span><input value="'+esc(g.leader)+'" placeholder="名前" oninput="window.__leaderLive('+gi+',this.value)" onchange="window.__leader('+gi+',this.value)">';
         if (sh.groups.length > 1) h += '<button onclick="window.__delGroup('+gi+')">削除</button>';
         h += '</div>';
         h += '<div class="lbl">集結英雄</div><div class="grid3">';
         [0,1,2].forEach(function(hi){
-          h += '<input class="in" placeholder="英雄'+(hi+1)+'" value="'+esc(g.heroes[hi])+'" onchange="window.__hero('+gi+','+hi+',this.value)">';
+          h += '<input class="in" placeholder="英雄'+(hi+1)+'" value="'+esc(g.heroes[hi])+'" oninput="window.__heroLive('+gi+','+hi+',this.value)" onchange="window.__hero('+gi+','+hi+',this.value)">';
         });
         h += '</div>';
         h += '<div class="lbl">乗り英雄</div><div style="display:grid;gap:6px">';
         [0,1,2,3,4].forEach(function(ri){
-          h += '<input class="in" placeholder="乗り英雄'+(ri+1)+'" value="'+esc(g.riders[ri])+'" onchange="window.__rider('+gi+','+ri+',this.value)">';
+          h += '<input class="in" placeholder="乗り英雄'+(ri+1)+'" value="'+esc(g.riders[ri])+'" oninput="window.__riderLive('+gi+','+ri+',this.value)" onchange="window.__rider('+gi+','+ri+',this.value)">';
         });
         h += '</div></div>';
       });
@@ -224,14 +239,20 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
 
   window.__setView = function(v){ view = v; draw(); pull(); };
   window.__setSheet = function(i){ cur = i; draw(); };
-  window.__addSheet = function(){ db.push(newS(db.length)); cur = db.length-1; save(true); };
-  window.__delSheet = function(){ if(db.length>1){ db.splice(cur,1); cur=0; save(true); } };
-  window.__renameSheet = function(v){ db[cur].name = v; save(true); };
-  window.__addGroup = function(){ db[cur].groups.push(newG("")); save(true); };
-  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db.splice(gi,1); save(true); } };
-  window.__leader = function(gi,v){ db[cur].groups[gi].leader = v; save(true); };
-  window.__hero = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; save(true); };
-  window.__rider = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; save(true); };
+  window.__addSheet = function(){ db.push(newS(db.length)); cur = db.length-1; save(true, true); };
+  window.__delSheet = function(){ if(db.length>1){ db.splice(cur,1); cur=0; save(true, true); } };
+  window.__addGroup = function(){ db[cur].groups.push(newG("")); save(true, true); };
+  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db.splice(gi,1); save(true, true); } };
+
+  window.__renameSheetLive = function(v){ db[cur].name = v; saveLocalOnly(); };
+  window.__leaderLive = function(gi,v){ db[cur].groups[gi].leader = v; saveLocalOnly(); };
+  window.__heroLive = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; saveLocalOnly(); };
+  window.__riderLive = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; saveLocalOnly(); };
+
+  window.__renameSheet = function(v){ db[cur].name = v; save(true, false); };
+  window.__leader = function(gi,v){ db[cur].groups[gi].leader = v; save(true, false); };
+  window.__hero = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
+  window.__rider = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; save(true, false); };
   window.__pull = pull;
 
   draw();
