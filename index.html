@@ -1,117 +1,362 @@
 <!doctype html>
 <html lang="ja">
- <head>
+<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>集結英雄 入力表（共有版）</title>
+  <title>集結英雄 入力表</title>
   <style>
-  :root{
-    --ground:#eceff4; --card:#ffffff; --ink:#1d2633; --muted:#6b7587; --line:#dfe4ec;
-    --head:#263241; --head-ink:#f4f6fa; --accent:#e0a33a; --accent-ink:#2a2110; --danger:#b4433a;
-    --ok:#2b7a4b; --ok-bg:#eef8f2;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--ground);color:var(--ink);
-    font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",system-ui,sans-serif;font-size:15px;line-height:1.5}
-  header{padding:28px 20px 8px;max-width:760px;margin:0 auto}
-  h1{font-size:22px;margin:0 0 4px;font-weight:700;letter-spacing:.02em}
-  .lead{color:var(--muted);margin:0;font-size:13px}
+    :root{
+      --ground:#eceff4; --card:#ffffff; --ink:#1d2633; --muted:#6b7587; --line:#dfe4ec;
+      --head:#263241; --head-ink:#f4f6fa; --accent:#e0a33a; --accent-ink:#2a2110; --danger:#b4433a;
+      --ok:#2b7a4b; --ok-bg:#eef8f2;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--ground);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;font-size:15px;line-height:1.5}
+    header{padding:24px 16px 8px;max-width:760px;margin:0 auto}
+    h1{font-size:21px;margin:0 0 4px;font-weight:700}
+    .lead{color:var(--muted);margin:0;font-size:13px}
+    .viewtabs{max-width:760px;margin:10px auto 0;padding:0 16px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .tab{background:#fff;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:7px 15px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+    .tab[aria-selected="true"]{background:var(--head);border-color:var(--head);color:var(--head-ink)}
+    .sync-btn{margin-left:auto;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+    #app{max-width:760px;margin:0 auto;padding:16px}
+    .wrap{display:grid;gap:16px}
+    .sheettabs{display:flex;gap:6px;flex-wrap:wrap}
+    .sheetname{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:12px 14px;flex-wrap:wrap}
+    .sheetname input{flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-weight:700}
+    .card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+    .card-head{background:var(--head);color:var(--head-ink);padding:12px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .badge{background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}
+    .leader{flex:1;min-width:130px;background:transparent;border:0;border-bottom:1px dashed rgba(255,255,255,.4);color:#fff;font:inherit;font-size:16px;font-weight:700;padding:4px}
+    .section{padding:14px}
+    .label{font-size:12px;color:var(--muted);font-weight:700;margin:0 0 8px}
+    .heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .heroes.riders{grid-template-columns:1fr}
+    input.field{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;background:#fbfcfe}
+    .add,.del-btn{border-radius:10px;padding:10px 12px;font:inherit;font-weight:700;cursor:pointer}
+    .add{background:#fff;border:1px dashed #c3cad6;color:var(--muted);width:100%}
+    .del-btn{background:#fdf3f2;border:1px solid #ebb7b2;color:var(--danger);font-size:12px}
+    .list-card,.plan-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.05);display:grid;gap:10px}
+    .chips{display:flex;gap:6px;flex-wrap:wrap}
+    .chip{background:#f1f4f8;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700}
+    .chip.blank{color:#a3acbb;font-weight:400}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px}
+    .tag-hero{background:var(--ok-bg);color:var(--ok);border:1px solid #b7dfc7;border-radius:6px;padding:2px 8px;font-weight:700}
+    .toolbar{max-width:760px;margin:0 auto;padding:8px 16px 36px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .ghost{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}
+    .saved{font-size:12px;color:var(--muted)}
+    @media (max-width:520px){.heroes{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>集結英雄 入力表</h1>
+    <p class="lead">ブラウザを閉じても残る共有入力表です。</p>
+  </header>
+  <nav class="viewtabs" id="viewtabs">
+    <button class="tab" type="button" data-view="edit" aria-selected="true">入力</button>
+    <button class="tab" type="button" data-view="list" aria-selected="false">一覧</button>
+    <button class="tab" type="button" data-view="plan" aria-selected="false">編成</button>
+    <button class="sync-btn" type="button" id="refreshBtn">↻ 最新を取得</button>
+  </nav>
+  <main id="app"></main>
+  <div class="toolbar">
+    <span class="saved" id="saved"></span>
+    <button class="ghost" type="button" id="copyAll" style="display:none">テキストでコピー</button>
+  </div>
+  <script>
+  (function(){
+    var GAS_URL = 'https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec';
+    var STORAGE_KEY = 'bear_trap_shared_v3';
 
-  .viewtabs{max-width:760px;margin:12px auto 0;padding:0 16px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .tab{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;
-    padding:7px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-  .tab[aria-selected="true"]{background:var(--head);border-color:var(--head);color:var(--head-ink)}
-  .tab.add-sheet{background:var(--card);border-style:dashed;color:var(--ink)}
-  .tab.add-sheet:hover{border-color:#7a8aa3}
-  .sync-btn{margin-left:auto;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:999px;
-    padding:7px 14px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-  .sync-btn:hover{border-color:#7a8aa3}
+    function makeGroup(leader){
+      return { leader: leader || '', heroes: ['', '', ''], riders: ['', '', '', '', ''] };
+    }
+    function makeSheet(idx){
+      return { name: '熊罠' + (idx + 1), groups: [makeGroup('')] };
+    }
 
-  #app{max-width:760px;margin:0 auto;padding:16px 16px 8px}
-  .wrap{display:grid;gap:18px}
-  .sheettabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .sheettabs .tab{background:var(--card)}
-  .sheettabs .tab[aria-selected="true"]{background:var(--head);color:var(--head-ink)}
-  .sheettabs .tab.add-sheet{background:var(--card);color:var(--muted)}
-  .sheetname{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,30,50,.06);flex-wrap:wrap}
-  .sheetname label{font-size:12px;font-weight:700;color:var(--muted);flex:none}
-  .sheetname input{flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);background:#fbfcfe;outline:none}
-  .sheetname input:focus{border-color:#7a8aa3;background:#fff;box-shadow:0 0 0 3px rgba(122,138,163,.18)}
-  .del-sheet-btn{background:#fdf3f2;border:1px solid #ebb7b2;color:var(--danger);border-radius:8px;padding:7px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;flex:none}
-  .del-sheet-btn:hover{background:#fae4e2}
+    var defaultData = [
+      { name: '熊罠1', groups: [makeGroup('くまぐる')] },
+      { name: '熊罠2', groups: [makeGroup('のりりん')] }
+    ];
 
-  .card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06)}
-  .card-head{background:var(--head);color:var(--head-ink);padding:14px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .badge{background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
-  .leader{flex:1;min-width:140px;background:transparent;border:0;border-bottom:1px dashed rgba(255,255,255,.35);
-    color:var(--head-ink);font:inherit;font-size:17px;font-weight:700;padding:4px 2px;outline:none}
-  .leader::placeholder{color:rgba(255,255,255,.45);font-weight:400}
-  .leader:focus{border-bottom-color:var(--accent)}
-  .icon-btn{background:transparent;border:1px solid rgba(255,255,255,.25);color:var(--head-ink);
-    border-radius:8px;height:32px;padding:0 10px;cursor:pointer;font:inherit;font-size:13px;flex:none}
-  .icon-btn:hover{border-color:var(--accent);color:var(--accent)}
-  .section{padding:16px}
-  .label{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:0 0 8px}
-  .heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .heroes.riders{grid-template-columns:1fr}
-  input.field{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;color:var(--ink);background:#fbfcfe;outline:none;min-width:0}
-  input.field:focus{border-color:#7a8aa3;background:#fff;box-shadow:0 0 0 3px rgba(122,138,163,.18)}
-  input.field::placeholder{color:#a3acbb}
-  .add{background:var(--card);border:1px dashed #c3cad6;color:var(--muted);border-radius:12px;
-    padding:14px 12px;cursor:pointer;font:inherit;font-size:14px;font-weight:700;width:100%}
-  .add:hover{border-color:#7a8aa3;color:var(--ink)}
+    function sanitize(raw){
+      if (!Array.isArray(raw) || raw.length === 0) return JSON.parse(JSON.stringify(defaultData));
+      return raw.map(function(s, i){
+        var name = (s && typeof s.name === 'string' && s.name.trim()) ? s.name : ('熊罠' + (i + 1));
+        var groups = (s && Array.isArray(s.groups) && s.groups.length > 0) ? s.groups : [makeGroup('')];
+        groups = groups.map(function(g){
+          var leader = (g && typeof g.leader === 'string') ? g.leader : '';
+          var heroes = Array.isArray(g && g.heroes) ? g.heroes.slice(0, 3) : ['', '', ''];
+          while (heroes.length < 3) heroes.push('');
+          var riders = Array.isArray(g && g.riders) ? g.riders.slice(0, 5) : ['', '', '', '', ''];
+          while (riders.length < 5) riders.push('');
+          return { leader: leader, heroes: heroes, riders: riders };
+        });
+        return { name: name, groups: groups };
+      });
+    }
 
-  .toolbar{max-width:760px;margin:0 auto;padding:12px 16px 40px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-  .ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
-  .ghost:hover{border-color:#7a8aa3}
-  .saved{color:var(--muted);font-size:12px}
+    var data = sanitize(defaultData);
+    try {
+      var localRaw = localStorage.getItem(STORAGE_KEY);
+      if (localRaw) data = sanitize(JSON.parse(localRaw));
+    } catch (e) {}
 
-  .summary{display:flex;gap:10px;flex-wrap:wrap}
-  .stat{background:var(--card);border-radius:12px;padding:12px 16px;min-width:110px;box-shadow:0 1px 2px rgba(20,30,50,.06)}
-  .stat b{display:block;font-size:24px;line-height:1.1}
-  .stat span{font-size:12px;color:var(--muted);font-weight:700}
-  .sheethead{font-size:18px;margin:8px 0 -4px;font-weight:700}
-  .sec-title{font-size:16px;margin:6px 0 -6px;font-weight:700;color:var(--ink)}
-  .list-card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06)}
-  .list-top{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .list-top:last-child{border-bottom:0}
-  .tag{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;flex:none;min-width:64px}
-  .lead2{font-size:16px;font-weight:700;flex:1;min-width:0}
-  .lead2.empty-name{color:#a3acbb;font-weight:400}
-  .chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
-  .chip{background:#f1f4f8;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700}
-  .chip.blank{color:#a3acbb;font-weight:400}
+    var view = 'edit';
+    var cur = 0;
+    var app = document.getElementById('app');
+    var saved = document.getElementById('saved');
+    var copyBtn = document.getElementById('copyAll');
+    var refreshBtn = document.getElementById('refreshBtn');
+    var saveTimer = null;
 
-  .plan-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .status-pill{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:var(--ok-bg);color:var(--ok);border:1px solid #b7dfc7}
-  .status-pill.warn-pill{background:#fdf3f2;color:var(--danger);border-color:#ebb7b2}
-  .plan-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .plan-card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06);border-top:4px solid var(--head)}
-  .plan-card:nth-child(4n+2){border-top-color:#3b7a57}
-  .plan-card:nth-child(4n+3){border-top-color:#c98a2e}
-  .plan-card:nth-child(4n){border-top-color:#4a6fa5}
-  .plan-card.rider-view{border-top-color:#2b7a4b}
-  .plan-card.rider-view:nth-child(4n+2){border-top-color:#4a6fa5}
-  .plan-card.rider-view:nth-child(4n+3){border-top-color:#263241}
-  .plan-card.rider-view:nth-child(4n){border-top-color:#c98a2e}
-  .plan-body{padding:14px 16px;display:grid;gap:12px}
-  .plan-title{font-size:16px;font-weight:700;margin:0}
-  .plan-sub{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 6px}
-  .rider-rows{display:grid;gap:6px}
-  .rider-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;background:#f7f9fc;border:1px solid var(--line);font-size:13px}
-  .rider-row .r-name{font-weight:700;color:var(--ink)}
-  .rider-row .r-hero{font-weight:700;color:var(--ok);background:var(--ok-bg);border:1px solid #b7dfc7;padding:2px 8px;border-radius:6px;white-space:nowrap}
-  .rider-row.dup .r-hero{color:var(--danger);background:#fdf3f2;border-color:#ebb7b2}
-  .rider-row.blank .r-hero{color:#a3acbb;background:#f1f4f8;border-color:var(--line);font-weight:400}
-  .note-box{background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,30,50,.06);font-size:13px;color:var(--muted);display:grid;gap:4px}
+    function esc(str){
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+    function trim(v){ return String(v == null ? '' : v).trim(); }
+    function msg(text){
+      saved.textContent = text;
+    }
 
-  @media (max-width:600px){
-    .plan-grid{grid-template-columns:1fr}
-  }
-  @media (max-width:520px){
-    .heroes{grid-template-columns:1fr}
-    .tag{min-width:0}
-  }
-</style>
- </head>
- <body>
+    function saveAll(now){
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+      if (!GAS_URL) { msg('端末内に保存しました'); return; }
+      clearTimeout(saveTimer);
+      var run = function(){
+        msg('共有データへ保存中...');
+        fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ data: data })
+        }).then(function(){
+          msg('共有データに保存しました');
+        }).catch(function(){
+          msg('通信エラー（端末内には保存済み）');
+        });
+      };
+      if (now) run();
+      else saveTimer = setTimeout(run, 400);
+    }
+
+    function loadRemote(show){
+      if (!GAS_URL) return;
+      if (show) msg('最新を取得中...');
+      fetch(GAS_URL + '?t=' + Date.now())
+        .then(function(r){ return r.json(); })
+        .then(function(json){
+          if (json && json.ok && Array.isArray(json.data) && json.data.length > 0) {
+            data = sanitize(json.data);
+            if (cur >= data.length) cur = 0;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+            render();
+            if (show) msg('最新データを反映しました');
+          } else if (show) {
+            msg('共有データはまだありません');
+          }
+        })
+        .catch(function(){
+          if (show) msg('取得に失敗しました');
+        });
+    }
+
+    function renderEdit(){
+      var sheet = data[cur] || data[0];
+      var tabsHtml = data.map(function(s, i){
+        return '<button class="tab" type="button" data-sheet="' + i + '" aria-selected="' + (i === cur) + '">' + esc(s.name) + '</button>';
+      }).join('') + '<button class="tab" type="button" data-act="addSheet">＋ 熊罠を追加</button>';
+
+      var groupsHtml = sheet.groups.map(function(g, gi){
+        var hInputs = [0, 1, 2].map(function(hi){
+          return '<input class="field" data-kind="hero" data-g="' + gi + '" data-h="' + hi + '" placeholder="集結英雄' + (hi + 1) + '" value="' + esc(g.heroes[hi]) + '">';
+        }).join('');
+        var rInputs = [0, 1, 2, 3, 4].map(function(ri){
+          return '<input class="field" data-kind="rider" data-g="' + gi + '" data-r="' + ri + '" placeholder="乗り英雄' + (ri + 1) + '" value="' + esc(g.riders[ri]) + '">';
+        }).join('');
+        return '<section class="card">' +
+          '<div class="card-head">' +
+            '<span class="badge">集結主</span>' +
+            '<input class="leader" data-kind="leader" data-g="' + gi + '" placeholder="集結主の名前" value="' + esc(g.leader) + '">' +
+            (sheet.groups.length > 1 ? '<button class="del-btn" type="button" data-act="delGroup" data-g="' + gi + '">削除</button>' : '') +
+          '</div>' +
+          '<div class="section"><p class="label">集結英雄（3枠）</p><div class="heroes">' + hInputs + '</div></div>' +
+          '<div class="section" style="padding-top:0"><p class="label">乗り英雄（5枠）</p><div class="heroes riders">' + rInputs + '</div></div>' +
+        '</section>';
+      }).join('');
+
+      app.innerHTML = '<div class="wrap">' +
+        '<div class="sheettabs">' + tabsHtml + '</div>' +
+        '<div class="sheetname">' +
+          '<label>熊罠名</label>' +
+          '<input data-kind="sheetname" value="' + esc(sheet.name) + '">' +
+          (data.length > 1 ? '<button class="del-btn" type="button" data-act="delSheet">この熊罠を削除</button>' : '') +
+        '</div>' +
+        groupsHtml +
+        '<button class="add" type="button" data-act="addGroup">＋ 集結主を追加</button>' +
+      '</div>';
+    }
+
+    function renderList(){
+      var html = data.map(function(s){
+        var cards = s.groups.map(function(g){
+          var hChips = g.heroes.map(function(h){
+            return trim(h) ? '<span class="chip">' + esc(h) + '</span>' : '<span class="chip blank">未入力</span>';
+          }).join('');
+          var rChips = g.riders.map(function(r){
+            return trim(r) ? '<span class="chip">' + esc(r) + '</span>' : '<span class="chip blank">未入力</span>';
+          }).join('');
+          return '<div class="list-card">' +
+            '<div><strong>集結主：</strong>' + esc(trim(g.leader) || '未入力') + '</div>' +
+            '<div><div class="label">集結英雄</div><div class="chips">' + hChips + '</div></div>' +
+            '<div><div class="label">乗り英雄</div><div class="chips">' + rChips + '</div></div>' +
+          '</div>';
+        }).join('');
+        return '<h2 style="margin:6px 0 0;font-size:18px">' + esc(s.name) + '</h2>' + cards;
+      }).join('');
+      app.innerHTML = '<div class="wrap">' + html + '</div>';
+    }
+
+    function calcPlan(sheet){
+      var gs = sheet.groups;
+      var names = gs.map(function(g, i){ return trim(g.leader) || ('集結主' + (i + 1)); });
+      var pools = gs.map(function(g){
+        var seen = {};
+        return g.riders.map(trim).filter(function(r){
+          if (!r || seen[r]) return false;
+          seen[r] = true;
+          return true;
+        });
+      });
+
+      var byTarget = gs.map(function(){ return []; });
+      var byRider = gs.map(function(){ return []; });
+
+      for (var t = 0; t < gs.length; t++) {
+        var usedHeroInTarget = {};
+        for (var m = 0; m < gs.length; m++) {
+          if (t === m) continue;
+          var chosen = '';
+          for (var k = 0; k < pools[m].length; k++) {
+            var cand = pools[m][k];
+            if (!usedHeroInTarget[cand]) {
+              chosen = cand;
+              usedHeroInTarget[cand] = true;
+              break;
+            }
+          }
+          if (!chosen && pools[m].length > 0) chosen = pools[m][0];
+          byTarget[t].push({ rider: names[m], hero: chosen });
+          byRider[m].push({ target: names[t], hero: chosen });
+        }
+      }
+
+      return { names: names, byTarget: byTarget, byRider: byRider };
+    }
+
+    function renderPlan(){
+      var sheet = data[cur] || data[0];
+      var plan = calcPlan(sheet);
+      var tabsHtml = data.map(function(s, i){
+        return '<button class="tab" type="button" data-sheet="' + i + '" aria-selected="' + (i === cur) + '">' + esc(s.name) + '</button>';
+      }).join('');
+
+      var targetHtml = plan.names.map(function(targetName, ti){
+        var rows = plan.byTarget[ti].map(function(item){
+          return '<div class="row"><span>乗り手：<strong>' + esc(item.rider) + '</strong></span><span class="tag-hero">' + esc(item.hero || '未入力') + '</span></div>';
+        }).join('');
+        return '<div class="plan-card"><strong>乗り先：' + esc(targetName) + '</strong>' + (rows || '<div class="row"><span>他の集結主がいません</span></div>') + '</div>';
+      }).join('');
+
+      var riderHtml = plan.names.map(function(riderName, ri){
+        var rows = plan.byRider[ri].map(function(item){
+          return '<div class="row"><span>乗り先：<strong>' + esc(item.target) + '</strong></span><span class="tag-hero">' + esc(item.hero || '未入力') + '</span></div>';
+        }).join('');
+        return '<div class="plan-card"><strong>乗り手：' + esc(riderName) + '</strong>' + (rows || '<div class="row"><span>乗り先がありません</span></div>') + '</div>';
+      }).join('');
+
+      app.innerHTML = '<div class="wrap">' +
+        '<div class="sheettabs">' + tabsHtml + '</div>' +
+        '<h2 style="margin:0;font-size:18px">' + esc(sheet.name) + ' 編成（① 乗り先ごと）</h2>' +
+        targetHtml +
+        '<h2 style="margin:6px 0 0;font-size:18px">' + esc(sheet.name) + ' 編成（② 集結主ごとの乗り先・英雄）</h2>' +
+        riderHtml +
+      '</div>';
+    }
+
+    function makeText(){
+      if (view === 'plan') {
+        var sheet = data[cur] || data[0];
+        var plan = calcPlan(sheet);
+        var lines = ['【' + sheet.name + ' 編成】', '', '■ 乗り先ごと'];
+        plan.names.forEach(function(tName, ti){
+          lines.push('・乗り先：' + tName);
+          plan.byTarget[ti].forEach(function(item){
+            lines.push('  乗り手 ' + item.rider + ' → ' + (item.hero || '未入力'));
+          });
+        });
+        lines.push('', '■ 集結主ごと（乗り手目線）');
+        plan.names.forEach(function(rName, ri){
+          lines.push('・乗り手：' + rName);
+          plan.byRider[ri].forEach(function(item){
+            lines.push('  乗り先 ' + item.target + ' → ' + (item.hero || '未入力'));
+          });
+        });
+        return lines.join('\n');
+      }
+      var all = [];
+      data.forEach(function(s){
+        all.push('【' + s.name + '】');
+        s.groups.forEach(function(g, gi){
+          all.push('集結' + (gi + 1) + ' 集結主：' + (trim(g.leader) || '未入力'));
+          all.push('  集結英雄：' + (g.heroes.map(trim).filter(Boolean).join(' / ') || '未入力'));
+          all.push('  乗り英雄：' + (g.riders.map(trim).filter(Boolean).join(' / ') || '未入力'));
+        });
+        all.push('');
+      });
+      return all.join('\n');
+    }
+
+    function render(){
+      copyBtn.style.display = (view === 'edit') ? 'none' : '';
+      if (view === 'edit') renderEdit();
+      else if (view === 'list') renderList();
+      else renderPlan();
+    }
+
+    document.getElementById('viewtabs').addEventListener('click', function(e){
+      var btn = e.target.closest('[data-view]');
+      if (!btn) return;
+      view = btn.getAttribute('data-view');
+      document.querySelectorAll('[data-view]').forEach(function(b){
+        b.setAttribute('aria-selected', String(b === btn));
+      });
+      render();
+      loadRemote(false);
+    });
+
+    refreshBtn.addEventListener('click', function(){ loadRemote(true); });
+
+    app.addEventListener('input', function(e){
+      var el = e.target;
+      var kind = el.getAttribute('data-kind');
+      var s = data[cur] || data[0];
+      if (!kind || !s) return;
+      if (kind === 'sheetname') {
+        s.name = el.value;
+      } else if (kind === 'leader') {
+        var gi = Number(el.getAttribute('data-g'));
+        if (s.groups[gi]) s.groups[gi].leader = el.value;
+      } else if (kind === 'hero') {
+        var gi2 = Number(el.getAttribute('data-g'));
+        var hi = Number(el.getAttribute('data-h'));
+        if (s.groups[gi2]) s.groups[gi2].heroes[hi] = el.value;
+      } else if (kind === 'rider') {
+        var gi3 = Number(el.getAttribute('data-g'));
+        var ri = Number(el.getAttribute('data-r'));
+        if (s.groups[gi3]) s.groups[gi3].
