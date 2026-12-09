@@ -21,17 +21,22 @@
   .tab{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;
     padding:7px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
   .tab[aria-selected="true"]{background:var(--head);border-color:var(--head);color:var(--head-ink)}
+  .tab.add-sheet{background:var(--card);border-style:dashed;color:var(--ink)}
+  .tab.add-sheet:hover{border-color:#7a8aa3}
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger)}
 
   #app{max-width:760px;margin:0 auto;padding:16px 16px 8px}
   .wrap{display:grid;gap:18px}
-  .sheettabs{display:flex;gap:6px;flex-wrap:wrap}
+  .sheettabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .sheettabs .tab{background:var(--card)}
-  .sheettabs .tab[aria-selected="true"]{background:var(--head)}
-  .sheetname{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,30,50,.06)}
+  .sheettabs .tab[aria-selected="true"]{background:var(--head);color:var(--head-ink)}
+  .sheettabs .tab.add-sheet{background:var(--card);color:var(--muted)}
+  .sheetname{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,30,50,.06);flex-wrap:wrap}
   .sheetname label{font-size:12px;font-weight:700;color:var(--muted);flex:none}
-  .sheetname input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);background:#fbfcfe;outline:none}
+  .sheetname input{flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);background:#fbfcfe;outline:none}
   .sheetname input:focus{border-color:#7a8aa3;background:#fff;box-shadow:0 0 0 3px rgba(122,138,163,.18)}
+  .del-sheet-btn{background:#fdf3f2;border:1px solid #ebb7b2;color:var(--danger);border-radius:8px;padding:7px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;flex:none}
+  .del-sheet-btn:hover{background:#fae4e2}
 
   .card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06)}
   .card-head{background:var(--head);color:var(--head-ink);padding:14px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -66,6 +71,7 @@
   .stat b{display:block;font-size:24px;line-height:1.1}
   .stat span{font-size:12px;color:var(--muted);font-weight:700}
   .sheethead{font-size:18px;margin:8px 0 -4px;font-weight:700}
+  .sec-title{font-size:16px;margin:6px 0 -6px;font-weight:700;color:var(--ink)}
   .list-card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06)}
   .list-top{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .list-top:last-child{border-bottom:0}
@@ -75,8 +81,6 @@
   .chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
   .chip{background:#f1f4f8;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700}
   .chip.blank{color:#a3acbb;font-weight:400}
-  .chip.picked{background:var(--ok-bg);border-color:#b7dfc7;color:var(--ok)}
-  .chip.dup{background:#fdf3f2;border-color:#ebb7b2;color:var(--danger)}
 
   .plan-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
   .status-pill{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:var(--ok-bg);color:var(--ok);border:1px solid #b7dfc7}
@@ -86,11 +90,15 @@
   .plan-card:nth-child(4n+2){border-top-color:#3b7a57}
   .plan-card:nth-child(4n+3){border-top-color:#c98a2e}
   .plan-card:nth-child(4n){border-top-color:#4a6fa5}
+  .plan-card.rider-view{border-top-color:#2b7a4b}
+  .plan-card.rider-view:nth-child(4n+2){border-top-color:#4a6fa5}
+  .plan-card.rider-view:nth-child(4n+3){border-top-color:#263241}
+  .plan-card.rider-view:nth-child(4n){border-top-color:#c98a2e}
   .plan-body{padding:14px 16px;display:grid;gap:12px}
   .plan-title{font-size:16px;font-weight:700;margin:0}
   .plan-sub{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 6px}
   .rider-rows{display:grid;gap:6px}
-  .rider-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:#f7f9fc;border:1px solid var(--line);font-size:13px}
+  .rider-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;background:#f7f9fc;border:1px solid var(--line);font-size:13px}
   .rider-row .r-name{font-weight:700;color:var(--ink)}
   .rider-row .r-hero{font-weight:700;color:var(--ok);background:var(--ok-bg);border:1px solid #b7dfc7;padding:2px 8px;border-radius:6px;white-space:nowrap}
   .rider-row.dup .r-hero{color:var(--danger);background:#fdf3f2;border-color:#ebb7b2}
@@ -122,10 +130,17 @@
   </div>
   <script>
 (function(){
-  var KEY = 'shuketsu-eiyu-v1';
+  var KEY = 'shuketsu-eiyu-v2';
+  var LEGACY_KEY = 'shuketsu-eiyu-v1';
 
   function blankMembers(){ return [0,1,2,3].map(function(){ return {name:'', heroes:['','','','','']}; }); }
   function blankGroup(leader){ return {leader: leader || '', heroes: ['','',''], riders: ['','','','',''], members: blankMembers()}; }
+  function blankSheet(idx){
+    return {
+      name: '熊罠' + (idx + 1),
+      groups: [blankGroup('')]
+    };
+  }
   function fixMembers(arr){
     var a = (Array.isArray(arr) ? arr : []).slice(0, 4).map(function(m){
       var hs = Array.isArray(m && m.heroes) ? m.heroes.slice(0, 5) : [(m && m.hero) || ''];
@@ -145,7 +160,7 @@
       {name:'コアラ', hero:''}, {name:'peka', hero:''} ]}]}
   ];
 
-  function migrate(c, i){
+  function migrateSheet(c, i){
     c = (c && typeof c === 'object') ? c : {};
     if (!c.name || !String(c.name).trim()) c.name = '熊罠' + (i + 1);
     if (!Array.isArray(c.groups)) {
@@ -170,11 +185,14 @@
   }
 
   var data;
-  try { data = JSON.parse(localStorage.getItem(KEY)); } catch(e) { data = null; }
-  if (!Array.isArray(data) || !data.length) data = initial;
-  data = data.slice(0, 2);
-  while (data.length < 2) data.push(JSON.parse(JSON.stringify(initial[data.length])));
-  data = data.map(migrate);
+  try {
+    data = JSON.parse(localStorage.getItem(KEY));
+    if (!Array.isArray(data) || !data.length) {
+      data = JSON.parse(localStorage.getItem(LEGACY_KEY));
+    }
+  } catch(e) { data = null; }
+  if (!Array.isArray(data) || !data.length) data = initial.slice();
+  data = data.map(migrateSheet);
 
   var app = document.getElementById('app');
   var saved = document.getElementById('saved');
@@ -195,17 +213,13 @@
     flash('保存しました');
   }
 
-  function conflictKeys(){ return {}; }
-  function hasConflict(conf, s){
-    return Object.keys(conf).some(function(k){ return k.split('.')[0] === String(s); });
-  }
-
   function sheetTabs(){
-    var conf = conflictKeys();
-    return '<div class="sheettabs" role="tablist">' + data.map(function(c, i){
-      return '<button class="tab" role="tab" data-sheet="'+i+'" aria-selected="'+(i === cur)+'">'+
-        esc(c.name)+(hasConflict(conf, i) ? '<span class="dot" title="重複あり"></span>' : '')+'</button>';
-    }).join('') + '</div>';
+    return '<div class="sheettabs" role="tablist">' +
+      data.map(function(c, i){
+        return '<button class="tab" role="tab" data-sheet="'+i+'" aria-selected="'+(i === cur)+'">'+esc(c.name)+'</button>';
+      }).join('') +
+      '<button class="tab add-sheet" type="button" data-act="addSheet">＋ 熊罠を追加</button>' +
+    '</div>';
   }
 
   /* ---------- 入力 ---------- */
@@ -220,7 +234,7 @@
       '<div class="card-head">'+
         '<span class="badge">集結主</span>'+
         '<input class="leader" data-kind="leader" data-g="'+gi+'" placeholder="集結主の名前" value="'+esc(g.leader)+'">'+
-        (data[cur].groups.length > 1 ? '<button class="icon-btn" data-act="delGroup" data-g="'+gi+'">この集結を削除</button>' : '')+
+        (data[cur].groups.length > 1 ? '<button class="icon-btn" type="button" data-act="delGroup" data-g="'+gi+'">この集結を削除</button>' : '')+
       '</div>'+
       '<div class="section">'+
         '<p class="label">集結英雄</p>'+
@@ -237,20 +251,21 @@
     var c = data[cur];
     app.innerHTML = '<div class="wrap">'+
       sheetTabs()+
-      '<div class="sheetname"><label>熊罠名</label><input data-kind="sheetname" value="'+esc(c.name)+'"></div>'+
-      '<div id="edit-warn"></div>'+
+      '<div class="sheetname">'+
+        '<label>熊罠名</label>'+
+        '<input data-kind="sheetname" value="'+esc(c.name)+'">'+
+        (data.length > 1 ? '<button class="del-sheet-btn" type="button" data-act="delSheet" data-s="'+cur+'">この熊罠を削除</button>' : '')+
+      '</div>'+
       c.groups.map(function(g, gi){ return groupCard(g, gi); }).join('')+
-      '<button class="add" data-act="addGroup">＋ 集結を追加</button>'+
+      '<button class="add" type="button" data-act="addGroup">＋ 集結を追加</button>'+
     '</div>';
-    markConflicts();
   }
 
-  function markConflicts(){
-    var conf = conflictKeys();
-    var w = document.getElementById('edit-warn');
-    if (w) w.innerHTML = hasConflict(conf, cur) ? '<p class="warn">同じ名前の人が、もう一方の熊罠と同じ英雄になっています。</p>' : '';
-    var st = document.querySelector('.sheettabs');
-    if (st) st.outerHTML = sheetTabs();
+  function refreshSheetTabLabels(){
+    var tabs = document.querySelectorAll('.sheettabs [data-sheet]');
+    tabs.forEach(function(btn, idx){
+      if (data[idx]) btn.textContent = data[idx].name;
+    });
   }
 
   /* ---------- 一覧 ---------- */
@@ -288,9 +303,9 @@
 
   /* ---------- 自動編成 ---------- */
   // ルール:
-  // 1. 各集結主は自分の集結(集結英雄3名)を立てつつ、他の各集結主の集結へ1枠ずつ乗り手として入る
-  // 2. 乗り手として使う英雄は、各自の「乗り英雄」欄に入力された英雄のみから選ぶ（集結英雄は使わない）
-  // 3. 1つの集結（乗り先）の中で、乗り手たちの英雄が重複しないようにバックトラック探索で最適割り当てを行う
+  // 1. 各集結主は他の各集結主の集結へ「乗り手」として1枠ずつ入る
+  // 2. 乗り手に使う英雄は各自の「乗り英雄」欄のみから選ぶ（集結英雄は使わない）
+  // 3. 同じ乗り先の中で乗り手の英雄が重複しないように自動調整する
   function buildAutoPlan(sheet){
     var groups = sheet.groups || [];
     var n = groups.length;
@@ -298,7 +313,6 @@
       return norm(g.leader) || ('集結主 ' + String.fromCharCode(65 + (i % 26)));
     });
 
-    // 各自の「乗り英雄」候補リスト（重複は除去）
     var riderPools = groups.map(function(g){
       var seen = {};
       return (g.riders || []).map(norm).filter(function(h){
@@ -308,7 +322,6 @@
       });
     });
 
-    // ペア (targetIdx, memberIdx) : memberIdx が targetIdx の集結に乗る (targetIdx !== memberIdx)
     var pairs = [];
     for (var t = 0; t < n; t++) {
       for (var m = 0; m < n; m++) {
@@ -316,7 +329,6 @@
       }
     }
 
-    // 候補が少ないペアから順に探索（MRVヒューリスティック）
     pairs.sort(function(a, b){
       return riderPools[a.m].length - riderPools[b.m].length;
     });
@@ -327,7 +339,7 @@
     var bestScore = -1;
     var currentAssign = new Array(pairs.length).fill(null);
     var steps = 0;
-    var MAX_STEPS = 40000;
+    var MAX_STEPS = 50000;
 
     function backtrack(idx, score){
       if (steps++ > MAX_STEPS) return;
@@ -344,7 +356,7 @@
       var p = pairs[idx];
       var pool = riderPools[p.m];
 
-      // 優先1: 乗り先でも重複せず、その人自身の別乗り先とも英雄が被らない選択 (+10点)
+      // 優先1: 乗り先で重複せず、かつその人自身の他乗り先とも英雄が被らない選択
       for (var i = 0; i < pool.length; i++) {
         var h = pool[i];
         if (!usedInTarget[p.t][h] && !usedByMember[p.m][h]) {
@@ -358,7 +370,7 @@
         }
       }
 
-      // 優先2: 乗り先では重複しないが、その人は別の乗り先と同じ英雄を使う選択 (+7点)
+      // 優先2: 乗り先では重複しないが、その人は別の乗り先と同じ英雄を使う選択
       for (var j = 0; j < pool.length; j++) {
         var h2 = pool[j];
         if (!usedInTarget[p.t][h2] && usedByMember[p.m][h2]) {
@@ -369,7 +381,7 @@
         }
       }
 
-      // 優先3: 候補がどうしても被る場合のフォールバック (+1点)
+      // 優先3: 候補が被る場合のフォールバック
       if (pool.length > 0) {
         currentAssign[idx] = {hero: pool[0], dup: true};
         backtrack(idx + 1, score + 1);
@@ -384,8 +396,8 @@
       backtrack(0, 0);
     }
 
-    // 結果を各集結（乗り先）ごとにまとめる
     var targetSlots = Array.from({length: n}, function(){ return []; });
+    var memberTargets = Array.from({length: n}, function(){ return []; });
     var dupCount = 0;
     var emptyCount = 0;
 
@@ -394,31 +406,49 @@
       var res = bestAssign[k] || {hero: '', dup: false};
       if (!res.hero) emptyCount++;
       else if (res.dup) dupCount++;
+
       targetSlots[pr.t].push({
         memberIdx: pr.m,
         memberName: leaders[pr.m],
         hero: res.hero,
         dup: res.dup
       });
+
+      memberTargets[pr.m].push({
+        targetIdx: pr.t,
+        targetName: leaders[pr.t],
+        hero: res.hero,
+        dup: res.dup
+      });
     }
 
-    // 入力順（元の集結主の並び順）に並べ替え
     targetSlots.forEach(function(list){
       list.sort(function(a, b){ return a.memberIdx - b.memberIdx; });
     });
+    memberTargets.forEach(function(list){
+      list.sort(function(a, b){ return a.targetIdx - b.targetIdx; });
+    });
 
-    var cards = groups.map(function(g, gi){
-      var mainHeroes = (g.heroes || []).map(norm).filter(Boolean);
+    var targetCards = groups.map(function(g, gi){
       return {
         index: gi,
         leader: leaders[gi],
-        heroes: mainHeroes,
+        heroes: (g.heroes || []).map(norm).filter(Boolean),
         riders: targetSlots[gi]
       };
     });
 
+    var riderCards = groups.map(function(g, gi){
+      return {
+        index: gi,
+        leader: leaders[gi],
+        targets: memberTargets[gi]
+      };
+    });
+
     return {
-      cards: cards,
+      targetCards: targetCards,
+      riderCards: riderCards,
       noDuplicate: n >= 2 && dupCount === 0 && emptyCount === 0,
       dupCount: dupCount,
       emptyCount: emptyCount,
@@ -439,44 +469,68 @@
       statusHtml = '<span class="status-pill warn-pill">! 乗り英雄の重複または未入力があります</span>';
     }
 
+    var targetGridHtml = '<div class="plan-grid">' + plan.targetCards.map(function(item){
+      var hChips = item.heroes.length
+        ? item.heroes.map(function(h){ return '<span class="chip">'+esc(h)+'</span>'; }).join('')
+        : '<span class="chip blank">未入力</span>';
+
+      var rRows = item.riders.length
+        ? item.riders.map(function(r){
+            var cls = !r.hero ? 'rider-row blank' : (r.dup ? 'rider-row dup' : 'rider-row');
+            var heroLabel = r.hero ? esc(r.hero) : '乗り英雄 未入力';
+            return '<div class="'+cls+'">'+
+              '<span class="r-name">乗り手：'+esc(r.memberName)+'</span>'+
+              '<span class="r-hero">'+heroLabel+'</span>'+
+            '</div>';
+          }).join('')
+        : '<div class="rider-row blank"><span class="r-name">他の集結主がいません</span></div>';
+
+      return '<section class="plan-card">'+
+        '<div class="plan-body">'+
+          '<h3 class="plan-title">乗り先（集結主）：'+esc(item.leader)+'</h3>'+
+          '<div><p class="plan-sub">集結英雄</p><div class="chips">'+hChips+'</div></div>'+
+          '<div><p class="plan-sub">乗り手と使用英雄（1人1枠・重複なし）</p><div class="rider-rows">'+rRows+'</div></div>'+
+        '</div>'+
+      '</section>';
+    }).join('') + '</div>';
+
+    var riderGridHtml = '<div class="plan-grid">' + plan.riderCards.map(function(item){
+      var tRows = item.targets.length
+        ? item.targets.map(function(tItem){
+            var cls = !tItem.hero ? 'rider-row blank' : (tItem.dup ? 'rider-row dup' : 'rider-row');
+            var heroLabel = tItem.hero ? esc(tItem.hero) : '未入力';
+            return '<div class="'+cls+'">'+
+              '<span class="r-name">乗り先：'+esc(tItem.targetName)+'</span>'+
+              '<span class="r-hero">'+heroLabel+'</span>'+
+            '</div>';
+          }).join('')
+        : '<div class="rider-row blank"><span class="r-name">乗り先がありません</span></div>';
+
+      return '<section class="plan-card rider-view">'+
+        '<div class="plan-body">'+
+          '<h3 class="plan-title">乗り手：'+esc(item.leader)+'</h3>'+
+          '<div><p class="plan-sub">乗り先と使う英雄</p><div class="rider-rows">'+tRows+'</div></div>'+
+        '</div>'+
+      '</section>';
+    }).join('') + '</div>';
+
     var html = sheetTabs() +
       '<div class="plan-head">'+
         '<h2 class="sheethead" style="margin:0">'+esc(c.name)+' 自動編成結果</h2>'+
         statusHtml+
       '</div>'+
       '<div class="summary">'+
-        stat(plan.cards.length, '集結（乗り先）')+
-        stat(Math.max(0, plan.cards.length - 1) + '枠', '各集結の乗り手')+
+        stat(plan.targetCards.length, '集結主')+
+        stat(Math.max(0, plan.targetCards.length - 1) + '枠', '各集結の乗り手')+
         stat(plan.noDuplicate ? '0件' : (plan.dupCount + plan.emptyCount)+'件', '重複・未入力')+
       '</div>'+
-      '<div class="plan-grid">' + plan.cards.map(function(item){
-        var hChips = item.heroes.length
-          ? item.heroes.map(function(h){ return '<span class="chip">'+esc(h)+'</span>'; }).join('')
-          : '<span class="chip blank">未入力</span>';
-
-        var rRows = item.riders.length
-          ? item.riders.map(function(r){
-              var cls = !r.hero ? 'rider-row blank' : (r.dup ? 'rider-row dup' : 'rider-row');
-              var heroLabel = r.hero ? esc(r.hero) : '乗り英雄 未入力';
-              return '<div class="'+cls+'">'+
-                '<span class="r-name">乗り手：'+esc(r.memberName)+'</span>'+
-                '<span class="r-hero">'+heroLabel+'</span>'+
-              '</div>';
-            }).join('')
-          : '<div class="rider-row blank"><span class="r-name">他の集結主がいません</span></div>';
-
-        return '<section class="plan-card">'+
-          '<div class="plan-body">'+
-            '<h3 class="plan-title">乗り先（集結主）：'+esc(item.leader)+'</h3>'+
-            '<div><p class="plan-sub">集結英雄</p><div class="chips">'+hChips+'</div></div>'+
-            '<div><p class="plan-sub">乗り手と使用英雄（1人1枠・重複なし）</p><div class="rider-rows">'+rRows+'</div></div>'+
-          '</div>'+
-        '</section>';
-      }).join('') + '</div>'+
+      '<h3 class="sec-title">① 乗り先ごとの乗り手一覧</h3>'+
+      targetGridHtml+
+      '<h3 class="sec-title">② 集結主ごとの乗り先と英雄（乗り手目線）</h3>'+
+      riderGridHtml+
       '<div class="note-box">'+
-        '<span>• 各集結主は、自分以外の各集結主の集結へ「乗り手」として1枠ずつ入ります。</span>'+
-        '<span>• 乗り手には各自が登録した「乗り英雄」のみを使用し、集結英雄は使いません。</span>'+
-        '<span>• 同じ乗り先の中で乗り英雄が重複しないように自動調整しています。</span>'+
+        '<span>• 上段は「誰の集結に誰がどの英雄で乗るか」、下段は「各集結主がどの集結先にどの英雄で乗るか」を表示しています。</span>'+
+        '<span>• 乗り手には各自の「乗り英雄」のみを使用し、集結英雄は含めません。</span>'+
       '</div>';
 
     app.innerHTML = '<div class="wrap">'+html+'</div>';
@@ -494,18 +548,30 @@
       var c = data[cur];
       var plan = buildAutoPlan(c);
       var lines = ['【' + c.name + ' 自動編成】'];
-      plan.cards.forEach(function(item, idx){
+
+      lines.push('', '■ 乗り先ごとの乗り手一覧');
+      plan.targetCards.forEach(function(item, idx){
         lines.push('');
-        lines.push('■ 乗り先（集結' + (idx + 1) + '）：' + item.leader);
-        lines.push('集結英雄：' + (item.heroes.length ? item.heroes.join(' / ') : '未入力'));
+        lines.push('・乗り先（集結' + (idx + 1) + '）：' + item.leader);
+        lines.push('  集結英雄：' + (item.heroes.length ? item.heroes.join(' / ') : '未入力'));
         if (item.riders.length) {
           item.riders.forEach(function(r){
-            lines.push('・乗り手：' + r.memberName + ' → ' + (r.hero || '未入力'));
+            lines.push('  乗り手：' + r.memberName + ' → ' + (r.hero || '未入力'));
           });
-        } else {
-          lines.push('・乗り手：なし');
         }
       });
+
+      lines.push('', '■ 集結主ごとの乗り先と英雄');
+      plan.riderCards.forEach(function(item){
+        lines.push('');
+        lines.push('・乗り手：' + item.leader);
+        if (item.targets.length) {
+          item.targets.forEach(function(tItem){
+            lines.push('  乗り先：' + tItem.targetName + ' → ' + (tItem.hero || '未入力'));
+          });
+        }
+      });
+
       return lines.join('\n');
     }
 
@@ -530,14 +596,17 @@
 
   app.addEventListener('input', function(e){
     var el = e.target, k = el.dataset.kind, c = data[cur];
+    if (!c) return;
     if (k === 'leader') c.groups[+el.dataset.g].leader = el.value;
-    else if (k === 'sheetname') c.name = el.value;
+    else if (k === 'sheetname') {
+      c.name = el.value;
+      refreshSheetTabLabels();
+    }
     else if (k === 'hero') c.groups[+el.dataset.g].heroes[+el.dataset.h] = el.value;
     else if (k === 'name') c.groups[+el.dataset.g].members[+el.dataset.m].name = el.value;
     else if (k === 'rider') c.groups[+el.dataset.g].riders[+el.dataset.h] = el.value;
     else return;
     persist();
-    if (k !== 'leader') markConflicts();
   });
 
   app.addEventListener('click', function(e){
@@ -545,6 +614,26 @@
     if (s) { cur = +s.dataset.sheet; render(); return; }
     var b = e.target.closest('[data-act]'); if (!b) return;
     var act = b.dataset.act, c = data[cur];
+
+    if (act === 'addSheet') {
+      data.push(blankSheet(data.length));
+      cur = data.length - 1;
+      persist(); render(); return;
+    }
+    if (act === 'delSheet') {
+      if (data.length <= 1) return;
+      if (!b.dataset.armed) {
+        b.dataset.armed = '1'; b.textContent = 'もう一度押すと削除';
+        setTimeout(function(){ if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'この熊罠を削除'; } }, 2500);
+        return;
+      }
+      var idx = +b.dataset.s;
+      data.splice(idx, 1);
+      if (cur >= data.length) cur = data.length - 1;
+      persist(); render(); return;
+    }
+
+    if (!c) return;
     if (act === 'addGroup') c.groups.push(blankGroup(''));
     else if (act === 'delGroup') {
       if (!b.dataset.armed) {
