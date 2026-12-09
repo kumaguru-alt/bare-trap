@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ja">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>集結英雄 入力表</title>
+  <style>
+  :root{
+    --ground:#eceff4; --card:#ffffff; --ink:#1d2633; --muted:#6b7587; --line:#dfe4ec;
+    --head:#263241; --head-ink:#f4f6fa; --accent:#e0a33a; --accent-ink:#2a2110; --danger:#b4433a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ground);color:var(--ink);
+    font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",system-ui,sans-serif;font-size:15px;line-height:1.5}
+  header{padding:28px 20px 8px;max-width:760px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px;font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin:0;font-size:13px}
+
+  .viewtabs{max-width:760px;margin:12px auto 0;padding:0 16px;display:flex;gap:6px;flex-wrap:wrap}
+  .tab{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;
+    padding:7px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .tab[aria-selected="true"]{background:var(--head);border-color:var(--head);color:var(--head-ink)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger)}
+
+  #app{max-width:760px;margin:0 auto;padding:16px 16px 8px}
+  .wrap{display:grid;gap:18px}
+  .sheettabs{display:flex;gap:6px;flex-wrap:wrap}
+  .sheettabs .tab{background:var(--card)}
+  .sheettabs .tab[aria-selected="true"]{background:var(--head)}
+  .sheetname{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,30,50,.06)}
+  .sheetname label{font-size:12px;font-weight:700;color:var(--muted);flex:none}
+  .sheetname input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);background:#fbfcfe;outline:none}
+  .sheetname input:focus{border-color:#7a8aa3;background:#fff;box-shadow:0 0 0 3px rgba(122,138,163,.18)}
+
+  .card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06)}
+  .card-head{background:var(--head);color:var(--head-ink);padding:14px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .badge{background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .leader{flex:1;min-width:140px;background:transparent;border:0;border-bottom:1px dashed rgba(255,255,255,.35);
+    color:var(--head-ink);font:inherit;font-size:17px;font-weight:700;padding:4px 2px;outline:none}
+  .leader::placeholder{color:rgba(255,255,255,.45);font-weight:400}
+  .leader:focus{border-bottom-color:var(--accent)}
+  .icon-btn{background:transparent;border:1px solid rgba(255,255,255,.25);color:var(--head-ink);
+    border-radius:8px;height:32px;padding:0 10px;cursor:pointer;font:inherit;font-size:13px;flex:none}
+  .icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .section{padding:16px}
+  .label{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin:0 0 8px}
+  .heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .heroes.riders{grid-template-columns:1fr}
+  input.field{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;color:var(--ink);background:#fbfcfe;outline:none;min-width:0}
+  input.field:focus{border-color:#7a8aa3;background:#fff;box-shadow:0 0 0 3px rgba(122,138,163,.18)}
+  input.field::placeholder{color:#a3acbb}
+  input.field.conflict{border-color:var(--danger);background:#fdf3f2;color:var(--danger);font-weight:700}
+  .warn{color:var(--danger);font-size:13px;font-weight:700;margin:0}
+  .add{background:var(--card);border:1px dashed #c3cad6;color:var(--muted);border-radius:12px;
+    padding:14px 12px;cursor:pointer;font:inherit;font-size:14px;font-weight:700;width:100%}
+  .add:hover{border-color:#7a8aa3;color:var(--ink)}
+
+  .toolbar{max-width:760px;margin:0 auto;padding:12px 16px 40px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+  .ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+  .ghost:hover{border-color:#7a8aa3}
+  .saved{color:var(--muted);font-size:12px}
+
+  .summary{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:var(--card);border-radius:12px;padding:12px 16px;min-width:110px;box-shadow:0 1px 2px rgba(20,30,50,.06)}
+  .stat b{display:block;font-size:24px;line-height:1.1}
+  .stat span{font-size:12px;color:var(--muted);font-weight:700}
+  .sheethead{font-size:18px;margin:8px 0 -4px;font-weight:700}
+  .list-card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06)}
+  .list-top{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .list-top + .list-top{border-bottom:0}
+  .tag{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;flex:none;min-width:64px}
+  .lead2{font-size:16px;font-weight:700;flex:1;min-width:0}
+  .lead2.empty-name{color:#a3acbb;font-weight:400}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+  .chip{background:#f1f4f8;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700}
+  .chip.blank{color:#a3acbb;font-weight:400}
+
+  @media (max-width:520px){
+    .heroes{grid-template-columns:1fr}
+    .tag{min-width:0}
+  }
+</style>
+ </head>
+ <body>
+  <header>
+   <h1>集結英雄 入力表</h1>
+   <p class="lead">名前と英雄を入力するだけ。入力内容はこのブラウザに自動で保存されます。</p>
+  </header>
+  <nav class="viewtabs" id="viewtabs" role="tablist">
+   <button class="tab" role="tab" data-view="edit" aria-selected="true">入力</button> <button class="tab" role="tab" data-view="list" aria-selected="false">一覧</button>
+  </nav>
+  <main id="app"></main>
+  <div class="toolbar">
+   <span class="saved" id="saved"></span> <button class="ghost" id="copyAll" style="display:none">テキストでコピー</button>
+  </div>
+  <script>
+(function(){
+  var KEY = 'shuketsu-eiyu-v1';
+
+  function blankMembers(){ return [0,1,2,3].map(function(){ return {name:'', heroes:['','','','','']}; }); }
+  function blankGroup(leader){ return {leader: leader || '', heroes: ['','',''], riders: ['','','','',''], members: blankMembers()}; }
+  function fixMembers(arr){
+    var a = (Array.isArray(arr) ? arr : []).slice(0, 4).map(function(m){
+      var hs = Array.isArray(m && m.heroes) ? m.heroes.slice(0, 5) : [(m && m.hero) || ''];
+      while (hs.length < 5) hs.push('');
+      return {name: (m && m.name) || '', heroes: hs};
+    });
+    while (a.length < 4) a.push({name:'', heroes:['','','','','']});
+    return a;
+  }
+
+  var initial = [
+    {name:'熊罠1', groups:[{leader:'くまぐる', heroes:['ヘクトー','ミア','アロンゾ'], members:[
+      {name:'のりりん', hero:'ジェシー'}, {name:'ivory', hero:'ジャセル'},
+      {name:'コアラ', hero:'ソユン'}, {name:'peka', hero:'レイナ・グエン'} ]}]},
+    {name:'熊罠2', groups:[{leader:'のりりん', heroes:['','',''], members:[
+      {name:'くまぐる', hero:''}, {name:'ivory', hero:''},
+      {name:'コアラ', hero:''}, {name:'peka', hero:''} ]}]}
+  ];
+
+  function migrate(c, i){
+    c = (c && typeof c === 'object') ? c : {};
+    if (!c.name || !String(c.name).trim()) c.name = '熊罠' + (i + 1);
+    if (!Array.isArray(c.groups)) {
+      var leaders = Array.isArray(c.leaders) ? c.leaders.slice() : (c.leader ? [c.leader] : []);
+      var heroes = Array.isArray(c.heroes) ? c.heroes.slice(0, 3) : ['','',''];
+      c.groups = [{leader: leaders.shift() || '', heroes: heroes, members: fixMembers(c.members)}];
+      leaders.forEach(function(l){ c.groups.push(blankGroup(l)); });
+    }
+    delete c.leaders; delete c.leader; delete c.heroes; delete c.members;
+    if (!c.groups.length) c.groups.push(blankGroup(''));
+    c.groups.forEach(function(g){
+      g.leader = g.leader || '';
+      if (!Array.isArray(g.heroes)) g.heroes = ['','',''];
+      while (g.heroes.length < 3) g.heroes.push('');
+      g.heroes = g.heroes.slice(0, 3);
+      g.members = fixMembers(g.members);
+      if (!Array.isArray(g.riders)) g.riders = [];
+      while (g.riders.length < 5) g.riders.push('');
+      g.riders = g.riders.slice(0, 5);
+    });
+    return c;
+  }
+
+  var data;
+  try { data = JSON.parse(localStorage.getItem(KEY)); } catch(e) { data = null; }
+  if (!Array.isArray(data) || !data.length) data = initial;
+  data = data.slice(0, 2);
+  while (data.length < 2) data.push(JSON.parse(JSON.stringify(initial[data.length])));
+  data = data.map(migrate);
+
+  var app = document.getElementById('app');
+  var saved = document.getElementById('saved');
+  var copyBtn = document.getElementById('copyAll');
+  var view = 'edit';
+  var cur = 0;
+  var t;
+
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function norm(v){ return String(v == null ? '' : v).trim(); }
+  function flash(msg){
+    saved.textContent = msg; clearTimeout(t);
+    t = setTimeout(function(){ saved.textContent = ''; }, 1500);
+  }
+  function persist(){
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e) {}
+    flash('保存しました');
+  }
+
+  function conflictKeys(){ return {}; }
+  function hasConflict(conf, s){
+    return Object.keys(conf).some(function(k){ return k.split('.')[0] === String(s); });
+  }
+
+  function sheetTabs(){
+    var conf = conflictKeys();
+    return '<div class="sheettabs" role="tablist">' + data.map(function(c, i){
+      return '<button class="tab" role="tab" data-sheet="'+i+'" aria-selected="'+(i === cur)+'">'+
+        esc(c.name)+(hasConflict(conf, i) ? '<span class="dot" title="重複あり"></span>' : '')+'</button>';
+    }).join('') + '</div>';
+  }
+
+  function groupCard(g, gi, conf){
+    var heroes = [0,1,2].map(function(hi){
+      return '<input class="field" data-kind="hero" data-g="'+gi+'" data-h="'+hi+'" placeholder="英雄'+['①','②','③'][hi]+'" value="'+esc(g.heroes[hi])+'">';
+    }).join('');
+    var riders = [0,1,2,3,4].map(function(ri){
+      return '<input class="field" data-kind="rider" data-g="'+gi+'" data-h="'+ri+'" placeholder="乗り英雄'+['①','②','③','④','⑤'][ri]+'" value="'+esc(g.riders[ri])+'">';
+    }).join('');
+    return '<section class="card">'+
+      '<div class="card-head">'+
+        '<span class="badge">集結主</span>'+
+        '<input class="leader" data-kind="leader" data-g="'+gi+'" placeholder="集結主の名前" value="'+esc(g.leader)+'">'+
+        (data[cur].groups.length > 1 ? '<button class="icon-btn" data-act="delGroup" data-g="'+gi+'">この集結を削除</button>' : '')+
+      '</div>'+
+      '<div class="section">'+
+        '<p class="label">集結英雄</p>'+
+        '<div class="heroes">'+heroes+'</div>'+
+      '</div>'+
+      (gi === 0 ?
+      '<div class="section" style="padding-top:0">'+
+        '<p class="label">乗り英雄</p>'+
+        '<div class="heroes riders">'+riders+'</div>'+
+      '</div>' : '')+
+    '</section>';
+  }
+
+  function renderEdit(){
+    var c = data[cur], conf = conflictKeys();
+    app.innerHTML = '<div class="wrap">'+
+      sheetTabs()+
+      '<div class="sheetname"><label>熊罠名</label><input data-kind="sheetname" value="'+esc(c.name)+'"></div>'+
+      '<div id="edit-warn"></div>'+
+      c.groups.map(function(g, gi){ return groupCard(g, gi, conf); }).join('')+
+      '<button class="add" data-act="addGroup">＋ 集結を追加</button>'+
+    '</div>';
+    markConflicts();
+  }
+
+  function markConflicts(){
+    var conf = conflictKeys();
+    document.querySelectorAll('input[data-kind="mhero"]').forEach(function(el){
+      el.classList.toggle('conflict', !!conf[cur + '.' + el.dataset.g + '.' + el.dataset.m]);
+    });
+    var w = document.getElementById('edit-warn');
+    if (w) w.innerHTML = hasConflict(conf, cur) ? '<p class="warn">同じ名前の人が、もう一方の熊罠と同じ英雄になっています。</p>' : '';
+    var st = document.querySelector('.sheettabs');
+    if (st) st.outerHTML = sheetTabs();
+  }
+
+  function stat(n, label){ return '<div class="stat"><b>'+n+'</b><span>'+label+'</span></div>'; }
+
+  function renderList(){
+    var groups = 0, heroCount = 0;
+    data.forEach(function(c){
+      groups += c.groups.length;
+      c.groups.forEach(function(g){ heroCount += g.heroes.filter(function(h){ return norm(h); }).length; });
+    });
+    var html = '<div class="summary">'+
+      stat(data.length, '熊罠') + stat(groups, '集結') + stat(heroCount, '集結英雄（記入）') +
+      '</div>';
+
+    data.forEach(function(c, ci){
+      html += '<h2 class="sheethead">'+esc(c.name)+'</h2>';
+      c.groups.forEach(function(g, gi){
+        var leader = norm(g.leader);
+        var heroes = g.heroes.map(function(h){
+          return norm(h) ? '<span class="chip">'+esc(h)+'</span>' : '<span class="chip blank">未入力</span>';
+        }).join('');
+        var riders = g.riders.map(function(h){
+          return norm(h) ? '<span class="chip">'+esc(h)+'</span>' : '<span class="chip blank">未入力</span>';
+        }).join('');
+        html += '<section class="list-card">'+
+          '<div class="list-top"><span class="tag">集結主</span><span class="lead2'+(leader ? '' : ' empty-name')+'">'+(leader ? esc(g.leader) : '未入力')+'</span></div>'+
+          '<div class="list-top"><span class="tag">集結英雄</span><div class="chips">'+heroes+'</div></div>'+
+          (gi === 0 ? '<div class="list-top"><span class="tag">乗り英雄</span><div class="chips">'+riders+'</div></div>' : '')+
+        '</section>';
+      });
+    });
+    app.innerHTML = '<div class="wrap">'+html+'</div>';
+  }
+
+  function render(){
+    copyBtn.style.display = view === 'edit' ? 'none' : '';
+    if (view === 'edit') renderEdit(); else renderList();
+  }
+
+  function plainText(){
+    return data.map(function(c){
+      var out = ['【' + c.name + '】'];
+      c.groups.forEach(function(g, gi){
+        out.push('');
+        out.push('■ 集結' + (gi + 1) + '　集結主：' + (norm(g.leader) || '（名前なし）'));
+        out.push('集結英雄：' + g.heroes.map(function(h){ return norm(h) || '未入力'; }).join(' / '));
+        if (gi === 0) out.push('乗り英雄：' + g.riders.map(function(h){ return norm(h) || '未入力'; }).join(' / '));
+      });
+      return out.join('\n');
+    }).join('\n\n');
+  }
+
+  document.getElementById('viewtabs').addEventListener('click', function(e){
+    var b = e.target.closest('[data-view]'); if (!b) return;
+    view = b.dataset.view;
+    document.querySelectorAll('[data-view]').forEach(function(x){ x.setAttribute('aria-selected', String(x === b)); });
+    render();
+  });
+
+  app.addEventListener('input', function(e){
+    var el = e.target, k = el.dataset.kind, c = data[cur];
+    if (k === 'leader') c.groups[+el.dataset.g].leader = el.value;
+    else if (k === 'sheetname') c.name = el.value;
+    else if (k === 'hero') c.groups[+el.dataset.g].heroes[+el.dataset.h] = el.value;
+    else if (k === 'name') c.groups[+el.dataset.g].members[+el.dataset.m].name = el.value;
+    else if (k === 'rider') c.groups[+el.dataset.g].riders[+el.dataset.h] = el.value;
+    else return;
+    persist();
+    if (k !== 'leader') markConflicts();
+  });
+
+  app.addEventListener('click', function(e){
+    var s = e.target.closest('[data-sheet]');
+    if (s) { cur = +s.dataset.sheet; render(); return; }
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var act = b.dataset.act, c = data[cur];
+    if (act === 'addGroup') c.groups.push(blankGroup(''));
+    else if (act === 'delGroup') {
+      if (!b.dataset.armed) {
+        b.dataset.armed = '1'; b.textContent = 'もう一度押すと削除';
+        setTimeout(function(){ if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'この集結を削除'; } }, 2500);
+        return;
+      }
+      if (c.groups.length > 1) c.groups.splice(+b.dataset.g, 1);
+    }
+    else return;
+    persist(); render();
+  });
+
+  copyBtn.addEventListener('click', function(){
+    var text = plainText();
+    var done = function(){ flash('コピーしました'); };
+    var fallback = function(){
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch(err) { flash('コピーできませんでした'); }
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  });
+
+  render();
+})();
+</script>
+ </body>
+</html>
