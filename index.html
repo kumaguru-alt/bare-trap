@@ -89,6 +89,12 @@
   .plan-body{padding:14px 16px;display:grid;gap:12px}
   .plan-title{font-size:16px;font-weight:700;margin:0}
   .plan-sub{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 6px}
+  .rider-rows{display:grid;gap:6px}
+  .rider-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:#f7f9fc;border:1px solid var(--line);font-size:13px}
+  .rider-row .r-name{font-weight:700;color:var(--ink)}
+  .rider-row .r-hero{font-weight:700;color:var(--ok);background:var(--ok-bg);border:1px solid #b7dfc7;padding:2px 8px;border-radius:6px;white-space:nowrap}
+  .rider-row.dup .r-hero{color:var(--danger);background:#fdf3f2;border-color:#ebb7b2}
+  .rider-row.blank .r-hero{color:#a3acbb;background:#f1f4f8;border-color:var(--line);font-weight:400}
   .note-box{background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,30,50,.06);font-size:13px;color:var(--muted);display:grid;gap:4px}
 
   @media (max-width:600px){
@@ -281,99 +287,157 @@
   }
 
   /* ---------- 自動編成 ---------- */
+  // ルール:
+  // 1. 各集結主は自分の集結(集結英雄3名)を立てつつ、他の各集結主の集結へ1枠ずつ乗り手として入る
+  // 2. 乗り手として使う英雄は、各自の「乗り英雄」欄に入力された英雄のみから選ぶ（集結英雄は使わない）
+  // 3. 1つの集結（乗り先）の中で、乗り手たちの英雄が重複しないようにバックトラック探索で最適割り当てを行う
   function buildAutoPlan(sheet){
     var groups = sheet.groups || [];
-    var usedGlobal = {};
-    var pool = [];
-    var seenPool = {};
+    var n = groups.length;
+    var leaders = groups.map(function(g, i){
+      return norm(g.leader) || ('集結主 ' + String.fromCharCode(65 + (i % 26)));
+    });
 
-    function addCandidate(h){
-      var t = norm(h);
-      if (!t || seenPool[t]) return;
-      seenPool[t] = true;
-      pool.push(t);
-    }
-
-    groups.forEach(function(g){
-      (g.heroes || []).forEach(function(h){
-        var t = norm(h);
-        if (t) usedGlobal[t] = (usedGlobal[t] || 0) + 1;
-        addCandidate(t);
+    // 各自の「乗り英雄」候補リスト（重複は除去）
+    var riderPools = groups.map(function(g){
+      var seen = {};
+      return (g.riders || []).map(norm).filter(function(h){
+        if (!h || seen[h]) return false;
+        seen[h] = true;
+        return true;
       });
     });
 
-    groups.forEach(function(g){
-      (g.riders || []).forEach(addCandidate);
+    // ペア (targetIdx, memberIdx) : memberIdx が targetIdx の集結に乗る (targetIdx !== memberIdx)
+    var pairs = [];
+    for (var t = 0; t < n; t++) {
+      for (var m = 0; m < n; m++) {
+        if (t !== m) pairs.push({t: t, m: m});
+      }
+    }
+
+    // 候補が少ないペアから順に探索（MRVヒューリスティック）
+    pairs.sort(function(a, b){
+      return riderPools[a.m].length - riderPools[b.m].length;
     });
 
-    var duplicateCount = 0;
-    var missingSlots = 0;
+    var usedInTarget = Array.from({length: n}, function(){ return {}; });
+    var usedByMember = Array.from({length: n}, function(){ return {}; });
+    var bestAssign = new Array(pairs.length).fill(null);
+    var bestScore = -1;
+    var currentAssign = new Array(pairs.length).fill(null);
+    var steps = 0;
+    var MAX_STEPS = 40000;
+
+    function backtrack(idx, score){
+      if (steps++ > MAX_STEPS) return;
+      if (score + (pairs.length - idx) * 10 <= bestScore) return;
+
+      if (idx === pairs.length) {
+        if (score > bestScore) {
+          bestScore = score;
+          bestAssign = currentAssign.slice();
+        }
+        return;
+      }
+
+      var p = pairs[idx];
+      var pool = riderPools[p.m];
+
+      // 優先1: 乗り先でも重複せず、その人自身の別乗り先とも英雄が被らない選択 (+10点)
+      for (var i = 0; i < pool.length; i++) {
+        var h = pool[i];
+        if (!usedInTarget[p.t][h] && !usedByMember[p.m][h]) {
+          usedInTarget[p.t][h] = true;
+          usedByMember[p.m][h] = true;
+          currentAssign[idx] = {hero: h, dup: false};
+          backtrack(idx + 1, score + 10);
+          usedInTarget[p.t][h] = false;
+          usedByMember[p.m][h] = false;
+          if (bestScore === pairs.length * 10) return;
+        }
+      }
+
+      // 優先2: 乗り先では重複しないが、その人は別の乗り先と同じ英雄を使う選択 (+7点)
+      for (var j = 0; j < pool.length; j++) {
+        var h2 = pool[j];
+        if (!usedInTarget[p.t][h2] && usedByMember[p.m][h2]) {
+          usedInTarget[p.t][h2] = true;
+          currentAssign[idx] = {hero: h2, dup: false};
+          backtrack(idx + 1, score + 7);
+          usedInTarget[p.t][h2] = false;
+        }
+      }
+
+      // 優先3: 候補がどうしても被る場合のフォールバック (+1点)
+      if (pool.length > 0) {
+        currentAssign[idx] = {hero: pool[0], dup: true};
+        backtrack(idx + 1, score + 1);
+      } else {
+        currentAssign[idx] = {hero: '', dup: false};
+        backtrack(idx + 1, score);
+      }
+      currentAssign[idx] = null;
+    }
+
+    if (pairs.length > 0) {
+      backtrack(0, 0);
+    }
+
+    // 結果を各集結（乗り先）ごとにまとめる
+    var targetSlots = Array.from({length: n}, function(){ return []; });
+    var dupCount = 0;
+    var emptyCount = 0;
+
+    for (var k = 0; k < pairs.length; k++) {
+      var pr = pairs[k];
+      var res = bestAssign[k] || {hero: '', dup: false};
+      if (!res.hero) emptyCount++;
+      else if (res.dup) dupCount++;
+      targetSlots[pr.t].push({
+        memberIdx: pr.m,
+        memberName: leaders[pr.m],
+        hero: res.hero,
+        dup: res.dup
+      });
+    }
+
+    // 入力順（元の集結主の並び順）に並べ替え
+    targetSlots.forEach(function(list){
+      list.sort(function(a, b){ return a.memberIdx - b.memberIdx; });
+    });
 
     var cards = groups.map(function(g, gi){
       var mainHeroes = (g.heroes || []).map(norm).filter(Boolean);
-      var mainSet = {};
-      mainHeroes.forEach(function(h){ mainSet[h] = true; });
-
-      var desiredRiders = (g.riders || []).map(norm).filter(Boolean);
-      var targetCount = desiredRiders.length > 0 ? desiredRiders.length : Math.min(2, pool.length);
-      var assigned = [];
-      var assignedSet = {};
-
-      function tryPick(h){
-        if (!h || mainSet[h] || assignedSet[h] || usedGlobal[h]) return false;
-        assigned.push({name: h, dup: false});
-        assignedSet[h] = true;
-        usedGlobal[h] = 1;
-        return true;
-      }
-
-      // 1. まず自身の乗り英雄欄から重複しないものを優先
-      desiredRiders.forEach(function(h){
-        if (assigned.length < targetCount) tryPick(h);
-      });
-
-      // 2. プール全体から、この集結英雄とも他と被らない英雄を補充
-      pool.forEach(function(h){
-        if (assigned.length < targetCount) tryPick(h);
-      });
-
-      // 3. 候補が足りない場合は、自身の集結英雄と被らない範囲でフォールバック
-      if (assigned.length < targetCount) {
-        desiredRiders.concat(pool).forEach(function(h){
-          if (assigned.length >= targetCount || !h || mainSet[h] || assignedSet[h]) return;
-          assigned.push({name: h, dup: true});
-          assignedSet[h] = true;
-          duplicateCount++;
-        });
-      }
-
-      var shortCount = Math.max(0, targetCount - assigned.length);
-      missingSlots += shortCount;
-
       return {
         index: gi,
-        leader: norm(g.leader) || ('集結主 ' + String.fromCharCode(65 + (gi % 26))),
+        leader: leaders[gi],
         heroes: mainHeroes,
-        riders: assigned,
-        shortCount: shortCount
+        riders: targetSlots[gi]
       };
     });
 
     return {
       cards: cards,
-      noDuplicate: duplicateCount === 0 && missingSlots === 0,
-      duplicateCount: duplicateCount,
-      missingSlots: missingSlots,
-      poolCount: pool.length
+      noDuplicate: n >= 2 && dupCount === 0 && emptyCount === 0,
+      dupCount: dupCount,
+      emptyCount: emptyCount,
+      needMoreLeaders: n < 2
     };
   }
 
   function renderPlan(){
     var c = data[cur];
     var plan = buildAutoPlan(c);
-    var statusHtml = plan.noDuplicate
-      ? '<span class="status-pill">✓ 重複なしで自動編成しました</span>'
-      : '<span class="status-pill warn-pill">! 重複または未割当があります</span>';
+    var statusHtml = '';
+
+    if (plan.needMoreLeaders) {
+      statusHtml = '<span class="status-pill warn-pill">! 集結主を2人以上追加してください</span>';
+    } else if (plan.noDuplicate) {
+      statusHtml = '<span class="status-pill">✓ 各乗り先で重複なし編成完了</span>';
+    } else {
+      statusHtml = '<span class="status-pill warn-pill">! 乗り英雄の重複または未入力があります</span>';
+    }
 
     var html = sheetTabs() +
       '<div class="plan-head">'+
@@ -381,33 +445,38 @@
         statusHtml+
       '</div>'+
       '<div class="summary">'+
-        stat(plan.cards.length, '集結主')+
-        stat(plan.poolCount, '登録英雄数')+
-        stat(plan.noDuplicate ? '0件' : (plan.duplicateCount + plan.missingSlots)+'件', '要確認')+
+        stat(plan.cards.length, '集結（乗り先）')+
+        stat(Math.max(0, plan.cards.length - 1) + '枠', '各集結の乗り手')+
+        stat(plan.noDuplicate ? '0件' : (plan.dupCount + plan.emptyCount)+'件', '重複・未入力')+
       '</div>'+
       '<div class="plan-grid">' + plan.cards.map(function(item){
         var hChips = item.heroes.length
           ? item.heroes.map(function(h){ return '<span class="chip">'+esc(h)+'</span>'; }).join('')
           : '<span class="chip blank">未入力</span>';
-        var rChips = item.riders.length
+
+        var rRows = item.riders.length
           ? item.riders.map(function(r){
-              return '<span class="chip '+(r.dup ? 'dup' : 'picked')+'">'+esc(r.name)+'</span>';
+              var cls = !r.hero ? 'rider-row blank' : (r.dup ? 'rider-row dup' : 'rider-row');
+              var heroLabel = r.hero ? esc(r.hero) : '乗り英雄 未入力';
+              return '<div class="'+cls+'">'+
+                '<span class="r-name">乗り手：'+esc(r.memberName)+'</span>'+
+                '<span class="r-hero">'+heroLabel+'</span>'+
+              '</div>';
             }).join('')
-          : '<span class="chip blank">候補なし</span>';
-        if (item.shortCount > 0) {
-          rChips += '<span class="chip blank">枠不足 '+item.shortCount+'</span>';
-        }
+          : '<div class="rider-row blank"><span class="r-name">他の集結主がいません</span></div>';
+
         return '<section class="plan-card">'+
           '<div class="plan-body">'+
-            '<h3 class="plan-title">集結主：'+esc(item.leader)+'</h3>'+
+            '<h3 class="plan-title">乗り先（集結主）：'+esc(item.leader)+'</h3>'+
             '<div><p class="plan-sub">集結英雄</p><div class="chips">'+hChips+'</div></div>'+
-            '<div><p class="plan-sub">乗り英雄（自動割当）</p><div class="chips">'+rChips+'</div></div>'+
+            '<div><p class="plan-sub">乗り手と使用英雄（1人1枠・重複なし）</p><div class="rider-rows">'+rRows+'</div></div>'+
           '</div>'+
         '</section>';
       }).join('') + '</div>'+
       '<div class="note-box">'+
-        '<span>• 各集結の集結英雄と重複しない英雄を優先して乗り英雄に割り当てています。</span>'+
-        '<span>• 英雄の登録を増やすと、被りなしで割り当てられる組み合わせが増えます。</span>'+
+        '<span>• 各集結主は、自分以外の各集結主の集結へ「乗り手」として1枠ずつ入ります。</span>'+
+        '<span>• 乗り手には各自が登録した「乗り英雄」のみを使用し、集結英雄は使いません。</span>'+
+        '<span>• 同じ乗り先の中で乗り英雄が重複しないように自動調整しています。</span>'+
       '</div>';
 
     app.innerHTML = '<div class="wrap">'+html+'</div>';
@@ -427,9 +496,15 @@
       var lines = ['【' + c.name + ' 自動編成】'];
       plan.cards.forEach(function(item, idx){
         lines.push('');
-        lines.push('■ 集結' + (idx + 1) + '　集結主：' + item.leader);
+        lines.push('■ 乗り先（集結' + (idx + 1) + '）：' + item.leader);
         lines.push('集結英雄：' + (item.heroes.length ? item.heroes.join(' / ') : '未入力'));
-        lines.push('乗り英雄：' + (item.riders.length ? item.riders.map(function(r){ return r.name; }).join(' / ') : '未入力'));
+        if (item.riders.length) {
+          item.riders.forEach(function(r){
+            lines.push('・乗り手：' + r.memberName + ' → ' + (r.hero || '未入力'));
+          });
+        } else {
+          lines.push('・乗り手：なし');
+        }
       });
       return lines.join('\n');
     }
