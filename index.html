@@ -26,14 +26,18 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v4";
+  var SK = "kumawana_v5";
+  var DEFAULT_RIDERS = ["ジェシー", "ジャセル", "ソユン", "", ""];
   var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
   var statusText = "";
 
+  function defaultRiders(){
+    return DEFAULT_RIDERS.slice();
+  }
   function newG(leader){
-    return { leader: leader || "", heroes: ["","",""], riders: ["","","","",""] };
+    return { leader: leader || "", heroes: ["","",""], riders: defaultRiders() };
   }
   function newS(i){
     return { name: "熊罠" + (i+1), groups: [newG("")] };
@@ -50,8 +54,10 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
       gs = gs.map(function(g){
         var hs = Array.isArray(g && g.heroes) ? g.heroes.slice(0,3) : ["","",""];
         while(hs.length<3) hs.push("");
-        var rs = Array.isArray(g && g.riders) ? g.riders.slice(0,5) : ["","","","",""];
+        var rs = Array.isArray(g && g.riders) ? g.riders.slice(0,5) : defaultRiders();
         while(rs.length<5) rs.push("");
+        var hasAnyRider = rs.some(function(x){ return String(x || "").trim() !== ""; });
+        if (!hasAnyRider) rs = defaultRiders();
         return { leader: (g && g.leader) || "", heroes: hs, riders: rs };
       });
       return { name: (s && s.name) || ("熊罠"+(i+1)), groups: gs };
