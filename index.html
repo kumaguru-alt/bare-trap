@@ -17,7 +17,10 @@ button.on{background:#263241;color:#fff;border-color:#263241}
 @media(max-width:520px){.grid3{grid-template-columns:1fr}}
 input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;box-sizing:border-box}
 .lbl{font-size:12px;font-weight:700;color:#5c6678}
-.card-item{border:1px solid #e2e7f0;border-radius:10px;padding:10px;background:#fafbfd;display:grid;gap:6px}
+.card-item{border:1px solid #e2e7f0;border-radius:10px;padding:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card-item.dup{border-color:#e08a82;background:#fff5f4}
+select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inherit;font-weight:700;background:#fff;color:#1d2633}
+.warn-txt{font-size:12px;color:#b4433a;font-weight:700}
 .msg{font-size:12px;color:#5c6678}
 </style>
 </head>
@@ -26,7 +29,7 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v6";
+  var SK = "kumawana_v7";
   var DEFAULT_RIDERS = ["ジェシー", "ジャセル", "ソユン", "", ""];
   var root = document.getElementById("root");
   var view = "edit";
@@ -38,7 +41,7 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
     return DEFAULT_RIDERS.slice();
   }
   function newG(leader){
-    return { leader: leader || "", heroes: ["","",""], riders: defaultRiders() };
+    return { leader: leader || "", heroes: ["","",""], riders: defaultRiders(), manualPlan: {} };
   }
   function newS(i){
     return { name: "熊罠" + (i+1), groups: [newG("")] };
@@ -59,7 +62,8 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
         while(rs.length<5) rs.push("");
         var hasAnyRider = rs.some(function(x){ return String(x || "").trim() !== ""; });
         if (!hasAnyRider) rs = defaultRiders();
-        return { leader: (g && g.leader) || "", heroes: hs, riders: rs };
+        var mp = (g && g.manualPlan && typeof g.manualPlan === "object") ? g.manualPlan : {};
+        return { leader: (g && g.leader) || "", heroes: hs, riders: rs, manualPlan: mp };
       });
       return { name: (s && s.name) || ("熊罠"+(i+1)), groups: gs };
     });
@@ -136,31 +140,114 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
       });
   }
 
+  // 乗り手ごとの乗り先（m -> t）で、mの中でもtの中でも重複しにくいように割り当て
   function calc(sh){
-    var names = sh.groups.map(function(g,i){ return tr(g.leader) || ("集結主"+(i+1)); });
-    var pools = sh.groups.map(function(g){
+    var gs = sh.groups;
+    var n = gs.length;
+    var names = gs.map(function(g,i){ return tr(g.leader) || ("集結主"+(i+1)); });
+    var pools = gs.map(function(g){
       var seen = {};
       return g.riders.map(tr).filter(function(x){
         if(!x || seen[x]) return false;
         seen[x] = true; return true;
       });
     });
-    var byT = sh.groups.map(function(){ return []; });
-    var byR = sh.groups.map(function(){ return []; });
-    for (var t=0; t<sh.groups.length; t++){
-      var used = {};
-      for (var m=0; m<sh.groups.length; m++){
-        if (t===m) continue;
-        var pick = "";
-        for (var k=0; k<pools[m].length; k++){
-          if (!used[pools[m][k]]){ pick = pools[m][k]; used[pick] = true; break; }
+
+    var usedInTarget = Array.from({length: n}, function(){ return {}; });
+    var usedByRider = Array.from({length: n}, function(){ return {}; });
+    var assignMap = {}; // key: m + "_" + t -> hero
+
+    // まず「乗り手mが自分のプールから重複なしで取れるもの」を優先
+    for (var m = 0; m < n; m++) {
+      for (var t = 0; t < n; t++) {
+        if (t === m) continue;
+        var manualKey = m + "_" + t;
+        var manualVal = (gs[m] && gs[m].manualPlan && gs[m].manualPlan[t]) || "";
+        if (manualVal && pools[m].indexOf(manualVal) !== -1) {
+          assignMap[manualKey] = manualVal;
+          usedInTarget[t][manualVal] = true;
+          usedByRider[m][manualVal] = true;
+          continue;
         }
-        if (!pick && pools[m].length) pick = pools[m][0];
-        byT[t].push({ who: names[m], hero: pick });
-        byR[m].push({ who: names[t], hero: pick });
+        var pick = "";
+        // 1. 乗り手自身も使っておらず、乗り先でも使われていない英雄
+        for (var k = 0; k < pools[m].length; k++) {
+          var c1 = pools[m][k];
+          if (!usedByRider[m][c1] && !usedInTarget[t][c1]) {
+            pick = c1;
+            usedByRider[m][c1] = true;
+            usedInTarget[t][c1] = true;
+            break;
+          }
+        }
+        // 2. 乗り先で使われていない英雄
+        if (!pick) {
+          for (var k2 = 0; k2 < pools[m].length; k2++) {
+            var c2 = pools[m][k2];
+            if (!usedInTarget[t][c2]) {
+              pick = c2;
+              usedInTarget[t][c2] = true;
+              break;
+            }
+          }
+        }
+        // 3. 乗り手自身が使っていない英雄
+        if (!pick) {
+          for (var k3 = 0; k3 < pools[m].length; k3++) {
+            var c3 = pools[m][k3];
+            if (!usedByRider[m][c3]) {
+              pick = c3;
+              usedByRider[m][c3] = true;
+              break;
+            }
+          }
+        }
+        // 4. どうしても被る場合は先頭
+        if (!pick && pools[m].length) {
+          pick = pools[m][0];
+        }
+        assignMap[manualKey] = pick;
       }
     }
+
+    // 重複判定
+    var riderHeroCount = Array.from({length: n}, function(){ return {}; });
+    var targetHeroCount = Array.from({length: n}, function(){ return {}; });
+    for (var m2 = 0; m2 < n; m2++) {
+      for (var t2 = 0; t2 < n; t2++) {
+        if (m2 === t2) continue;
+        var h = assignMap[m2 + "_" + t2];
+        if (h) {
+          riderHeroCount[m2][h] = (riderHeroCount[m2][h] || 0) + 1;
+          targetHeroCount[t2][h] = (targetHeroCount[t2][h] || 0) + 1;
+        }
+      }
+    }
+
+    var byT = Array.from({length: n}, function(){ return []; });
+    var byR = Array.from({length: n}, function(){ return []; });
+    for (var m3 = 0; m3 < n; m3++) {
+      for (var t3 = 0; t3 < n; t3++) {
+        if (m3 === t3) continue;
+        var heroVal = assignMap[m3 + "_" + t3] || "";
+        var isDup = Boolean(heroVal && (riderHeroCount[m3][heroVal] > 1 || targetHeroCount[t3][heroVal] > 1));
+        byT[t3].push({ m: m3, t: t3, who: names[m3], hero: heroVal, dup: isDup, pool: pools[m3] });
+        byR[m3].push({ m: m3, t: t3, who: names[t3], hero: heroVal, dup: isDup, pool: pools[m3] });
+      }
+    }
+
     return { names: names, byT: byT, byR: byR };
+  }
+
+  function renderSelect(m, t, currentHero, pool){
+    var opts = ['<option value="">未入力</option>'];
+    var list = pool.slice();
+    if (currentHero && list.indexOf(currentHero) === -1) list.unshift(currentHero);
+    list.forEach(function(h){
+      var sel = (h === currentHero) ? ' selected' : '';
+      opts.push('<option value="' + esc(h) + '"' + sel + '>' + esc(h) + '</option>');
+    });
+    return '<select class="sel" onchange="window.__setManual(' + m + ',' + t + ',this.value)">' + opts.join('') + '</select>';
   }
 
   function draw(){
@@ -216,19 +303,39 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
       });
     } else {
       var p = calc(sh);
+      h += '<div class="row-tabs">';
+      db.forEach(function(s,i){
+        h += '<button class="'+(i===cur?"on":"")+'" onclick="window.__setSheet('+i+')">'+esc(s.name)+'</button>';
+      });
+      h += '<button onclick="window.__resetAuto()">↻ 自動編成し直す</button>';
+      h += '</div>';
+
       h += '<h3 style="margin:0">① 乗り先ごとの乗り手</h3>';
       p.names.forEach(function(tn, ti){
         h += '<div class="box"><b>乗り先：'+esc(tn)+'</b>';
+        if (!p.byT[ti].length) {
+          h += '<div class="card-item">他の集結主がいません</div>';
+        }
         p.byT[ti].forEach(function(x){
-          h += '<div class="card-item">乗り手：<b>'+esc(x.who)+'</b> → 英雄：<b>'+esc(x.hero||"未入力")+'</b></div>';
+          h += '<div class="card-item'+(x.dup?' dup':'')+'">';
+          h += '<div>乗り手：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※被りあり</span>':'')+'</div>';
+          h += renderSelect(x.m, x.t, x.hero, x.pool);
+          h += '</div>';
         });
         h += '</div>';
       });
+
       h += '<h3 style="margin:6px 0 0">② 集結主ごとの乗り先と英雄</h3>';
       p.names.forEach(function(rn, ri){
         h += '<div class="box"><b>乗り手：'+esc(rn)+'</b>';
+        if (!p.byR[ri].length) {
+          h += '<div class="card-item">乗り先がありません</div>';
+        }
         p.byR[ri].forEach(function(x){
-          h += '<div class="card-item">乗り先：<b>'+esc(x.who)+'</b> → 英雄：<b>'+esc(x.hero||"未入力")+'</b></div>';
+          h += '<div class="card-item'+(x.dup?' dup':'')+'">';
+          h += '<div>乗り先：<b>'+esc(x.who)+'</b>'+(x.dup?' <span class="warn-txt">※被りあり</span>':'')+'</div>';
+          h += renderSelect(x.m, x.t, x.hero, x.pool);
+          h += '</div>';
         });
         h += '</div>';
       });
@@ -242,7 +349,7 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
   window.__addSheet = function(){ db.push(newS(db.length)); cur = db.length-1; save(true, true); };
   window.__delSheet = function(){ if(db.length>1){ db.splice(cur,1); cur=0; save(true, true); } };
   window.__addGroup = function(){ db[cur].groups.push(newG("")); save(true, true); };
-  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db.splice(gi,1); save(true, true); } };
+  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db[cur].groups.splice(gi,1); save(true, true); } };
 
   window.__renameSheetLive = function(v){ db[cur].name = v; saveLocalOnly(); };
   window.__leaderLive = function(gi,v){ db[cur].groups[gi].leader = v; saveLocalOnly(); };
@@ -253,6 +360,20 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
   window.__leader = function(gi,v){ db[cur].groups[gi].leader = v; save(true, false); };
   window.__hero = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
   window.__rider = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; save(true, false); };
+
+  window.__setManual = function(m, t, val){
+    if (!db[cur] || !db[cur].groups[m]) return;
+    if (!db[cur].groups[m].manualPlan) db[cur].groups[m].manualPlan = {};
+    db[cur].groups[m].manualPlan[t] = val;
+    save(true, true);
+  };
+
+  window.__resetAuto = function(){
+    if (!db[cur]) return;
+    db[cur].groups.forEach(function(g){ g.manualPlan = {}; });
+    save(true, true);
+  };
+
   window.__pull = pull;
 
   draw();
