@@ -8,6 +8,7 @@
   :root{
     --ground:#eceff4; --card:#ffffff; --ink:#1d2633; --muted:#6b7587; --line:#dfe4ec;
     --head:#263241; --head-ink:#f4f6fa; --accent:#e0a33a; --accent-ink:#2a2110; --danger:#b4433a;
+    --ok:#2b7a4b; --ok-bg:#eef8f2;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--ground);color:var(--ink);
@@ -74,7 +75,25 @@
   .chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
   .chip{background:#f1f4f8;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700}
   .chip.blank{color:#a3acbb;font-weight:400}
+  .chip.picked{background:var(--ok-bg);border-color:#b7dfc7;color:var(--ok)}
+  .chip.dup{background:#fdf3f2;border-color:#ebb7b2;color:var(--danger)}
 
+  .plan-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .status-pill{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:var(--ok-bg);color:var(--ok);border:1px solid #b7dfc7}
+  .status-pill.warn-pill{background:#fdf3f2;color:var(--danger);border-color:#ebb7b2}
+  .plan-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .plan-card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.06);border-top:4px solid var(--head)}
+  .plan-card:nth-child(4n+2){border-top-color:#3b7a57}
+  .plan-card:nth-child(4n+3){border-top-color:#c98a2e}
+  .plan-card:nth-child(4n){border-top-color:#4a6fa5}
+  .plan-body{padding:14px 16px;display:grid;gap:12px}
+  .plan-title{font-size:16px;font-weight:700;margin:0}
+  .plan-sub{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 6px}
+  .note-box{background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:0 1px 2px rgba(20,30,50,.06);font-size:13px;color:var(--muted);display:grid;gap:4px}
+
+  @media (max-width:600px){
+    .plan-grid{grid-template-columns:1fr}
+  }
   @media (max-width:520px){
     .heroes{grid-template-columns:1fr}
     .tag{min-width:0}
@@ -87,7 +106,9 @@
    <p class="lead">名前と英雄を入力するだけ。入力内容はこのブラウザに自動で保存されます。</p>
   </header>
   <nav class="viewtabs" id="viewtabs" role="tablist">
-   <button class="tab" role="tab" data-view="edit" aria-selected="true">入力</button> <button class="tab" role="tab" data-view="list" aria-selected="false">一覧</button>
+   <button class="tab" role="tab" data-view="edit" aria-selected="true">入力</button>
+   <button class="tab" role="tab" data-view="list" aria-selected="false">一覧</button>
+   <button class="tab" role="tab" data-view="plan" aria-selected="false">編成</button>
   </nav>
   <main id="app"></main>
   <div class="toolbar">
@@ -110,10 +131,10 @@
   }
 
   var initial = [
-    {name:'熊罠1', groups:[{leader:'くまぐる', heroes:['ヘクトー','ミア','アロンゾ'], members:[
+    {name:'熊罠1', groups:[{leader:'くまぐる', heroes:['ヘクトー','ミア','アロンゾ'], riders:['','','','',''], members:[
       {name:'のりりん', hero:'ジェシー'}, {name:'ivory', hero:'ジャセル'},
       {name:'コアラ', hero:'ソユン'}, {name:'peka', hero:'レイナ・グエン'} ]}]},
-    {name:'熊罠2', groups:[{leader:'のりりん', heroes:['','',''], members:[
+    {name:'熊罠2', groups:[{leader:'のりりん', heroes:['','',''], riders:['','','','',''], members:[
       {name:'くまぐる', hero:''}, {name:'ivory', hero:''},
       {name:'コアラ', hero:''}, {name:'peka', hero:''} ]}]}
   ];
@@ -181,7 +202,8 @@
     }).join('') + '</div>';
   }
 
-  function groupCard(g, gi, conf){
+  /* ---------- 入力 ---------- */
+  function groupCard(g, gi){
     var heroes = [0,1,2].map(function(hi){
       return '<input class="field" data-kind="hero" data-g="'+gi+'" data-h="'+hi+'" placeholder="英雄'+['①','②','③'][hi]+'" value="'+esc(g.heroes[hi])+'">';
     }).join('');
@@ -206,12 +228,12 @@
   }
 
   function renderEdit(){
-    var c = data[cur], conf = conflictKeys();
+    var c = data[cur];
     app.innerHTML = '<div class="wrap">'+
       sheetTabs()+
       '<div class="sheetname"><label>熊罠名</label><input data-kind="sheetname" value="'+esc(c.name)+'"></div>'+
       '<div id="edit-warn"></div>'+
-      c.groups.map(function(g, gi){ return groupCard(g, gi, conf); }).join('')+
+      c.groups.map(function(g, gi){ return groupCard(g, gi); }).join('')+
       '<button class="add" data-act="addGroup">＋ 集結を追加</button>'+
     '</div>';
     markConflicts();
@@ -219,15 +241,13 @@
 
   function markConflicts(){
     var conf = conflictKeys();
-    document.querySelectorAll('input[data-kind="mhero"]').forEach(function(el){
-      el.classList.toggle('conflict', !!conf[cur + '.' + el.dataset.g + '.' + el.dataset.m]);
-    });
     var w = document.getElementById('edit-warn');
     if (w) w.innerHTML = hasConflict(conf, cur) ? '<p class="warn">同じ名前の人が、もう一方の熊罠と同じ英雄になっています。</p>' : '';
     var st = document.querySelector('.sheettabs');
     if (st) st.outerHTML = sheetTabs();
   }
 
+  /* ---------- 一覧 ---------- */
   function stat(n, label){ return '<div class="stat"><b>'+n+'</b><span>'+label+'</span></div>'; }
 
   function renderList(){
@@ -240,9 +260,9 @@
       stat(data.length, '熊罠') + stat(groups, '集結') + stat(heroCount, '集結英雄（記入）') +
       '</div>';
 
-    data.forEach(function(c, ci){
+    data.forEach(function(c){
       html += '<h2 class="sheethead">'+esc(c.name)+'</h2>';
-      c.groups.forEach(function(g, gi){
+      c.groups.forEach(function(g){
         var leader = norm(g.leader);
         var heroes = g.heroes.map(function(h){
           return norm(h) ? '<span class="chip">'+esc(h)+'</span>' : '<span class="chip blank">未入力</span>';
@@ -260,12 +280,160 @@
     app.innerHTML = '<div class="wrap">'+html+'</div>';
   }
 
+  /* ---------- 自動編成 ---------- */
+  function buildAutoPlan(sheet){
+    var groups = sheet.groups || [];
+    var usedGlobal = {};
+    var pool = [];
+    var seenPool = {};
+
+    function addCandidate(h){
+      var t = norm(h);
+      if (!t || seenPool[t]) return;
+      seenPool[t] = true;
+      pool.push(t);
+    }
+
+    groups.forEach(function(g){
+      (g.heroes || []).forEach(function(h){
+        var t = norm(h);
+        if (t) usedGlobal[t] = (usedGlobal[t] || 0) + 1;
+        addCandidate(t);
+      });
+    });
+
+    groups.forEach(function(g){
+      (g.riders || []).forEach(addCandidate);
+    });
+
+    var duplicateCount = 0;
+    var missingSlots = 0;
+
+    var cards = groups.map(function(g, gi){
+      var mainHeroes = (g.heroes || []).map(norm).filter(Boolean);
+      var mainSet = {};
+      mainHeroes.forEach(function(h){ mainSet[h] = true; });
+
+      var desiredRiders = (g.riders || []).map(norm).filter(Boolean);
+      var targetCount = desiredRiders.length > 0 ? desiredRiders.length : Math.min(2, pool.length);
+      var assigned = [];
+      var assignedSet = {};
+
+      function tryPick(h){
+        if (!h || mainSet[h] || assignedSet[h] || usedGlobal[h]) return false;
+        assigned.push({name: h, dup: false});
+        assignedSet[h] = true;
+        usedGlobal[h] = 1;
+        return true;
+      }
+
+      // 1. まず自身の乗り英雄欄から重複しないものを優先
+      desiredRiders.forEach(function(h){
+        if (assigned.length < targetCount) tryPick(h);
+      });
+
+      // 2. プール全体から、この集結英雄とも他と被らない英雄を補充
+      pool.forEach(function(h){
+        if (assigned.length < targetCount) tryPick(h);
+      });
+
+      // 3. 候補が足りない場合は、自身の集結英雄と被らない範囲でフォールバック
+      if (assigned.length < targetCount) {
+        desiredRiders.concat(pool).forEach(function(h){
+          if (assigned.length >= targetCount || !h || mainSet[h] || assignedSet[h]) return;
+          assigned.push({name: h, dup: true});
+          assignedSet[h] = true;
+          duplicateCount++;
+        });
+      }
+
+      var shortCount = Math.max(0, targetCount - assigned.length);
+      missingSlots += shortCount;
+
+      return {
+        index: gi,
+        leader: norm(g.leader) || ('集結主 ' + String.fromCharCode(65 + (gi % 26))),
+        heroes: mainHeroes,
+        riders: assigned,
+        shortCount: shortCount
+      };
+    });
+
+    return {
+      cards: cards,
+      noDuplicate: duplicateCount === 0 && missingSlots === 0,
+      duplicateCount: duplicateCount,
+      missingSlots: missingSlots,
+      poolCount: pool.length
+    };
+  }
+
+  function renderPlan(){
+    var c = data[cur];
+    var plan = buildAutoPlan(c);
+    var statusHtml = plan.noDuplicate
+      ? '<span class="status-pill">✓ 重複なしで自動編成しました</span>'
+      : '<span class="status-pill warn-pill">! 重複または未割当があります</span>';
+
+    var html = sheetTabs() +
+      '<div class="plan-head">'+
+        '<h2 class="sheethead" style="margin:0">'+esc(c.name)+' 自動編成結果</h2>'+
+        statusHtml+
+      '</div>'+
+      '<div class="summary">'+
+        stat(plan.cards.length, '集結主')+
+        stat(plan.poolCount, '登録英雄数')+
+        stat(plan.noDuplicate ? '0件' : (plan.duplicateCount + plan.missingSlots)+'件', '要確認')+
+      '</div>'+
+      '<div class="plan-grid">' + plan.cards.map(function(item){
+        var hChips = item.heroes.length
+          ? item.heroes.map(function(h){ return '<span class="chip">'+esc(h)+'</span>'; }).join('')
+          : '<span class="chip blank">未入力</span>';
+        var rChips = item.riders.length
+          ? item.riders.map(function(r){
+              return '<span class="chip '+(r.dup ? 'dup' : 'picked')+'">'+esc(r.name)+'</span>';
+            }).join('')
+          : '<span class="chip blank">候補なし</span>';
+        if (item.shortCount > 0) {
+          rChips += '<span class="chip blank">枠不足 '+item.shortCount+'</span>';
+        }
+        return '<section class="plan-card">'+
+          '<div class="plan-body">'+
+            '<h3 class="plan-title">集結主：'+esc(item.leader)+'</h3>'+
+            '<div><p class="plan-sub">集結英雄</p><div class="chips">'+hChips+'</div></div>'+
+            '<div><p class="plan-sub">乗り英雄（自動割当）</p><div class="chips">'+rChips+'</div></div>'+
+          '</div>'+
+        '</section>';
+      }).join('') + '</div>'+
+      '<div class="note-box">'+
+        '<span>• 各集結の集結英雄と重複しない英雄を優先して乗り英雄に割り当てています。</span>'+
+        '<span>• 英雄の登録を増やすと、被りなしで割り当てられる組み合わせが増えます。</span>'+
+      '</div>';
+
+    app.innerHTML = '<div class="wrap">'+html+'</div>';
+  }
+
   function render(){
     copyBtn.style.display = view === 'edit' ? 'none' : '';
-    if (view === 'edit') renderEdit(); else renderList();
+    if (view === 'edit') renderEdit();
+    else if (view === 'list') renderList();
+    else renderPlan();
   }
 
   function plainText(){
+    if (view === 'plan') {
+      var c = data[cur];
+      var plan = buildAutoPlan(c);
+      var lines = ['【' + c.name + ' 自動編成】'];
+      plan.cards.forEach(function(item, idx){
+        lines.push('');
+        lines.push('■ 集結' + (idx + 1) + '　集結主：' + item.leader);
+        lines.push('集結英雄：' + (item.heroes.length ? item.heroes.join(' / ') : '未入力'));
+        lines.push('乗り英雄：' + (item.riders.length ? item.riders.map(function(r){ return r.name; }).join(' / ') : '未入力'));
+      });
+      return lines.join('\n');
+    }
+
     return data.map(function(c){
       var out = ['【' + c.name + '】'];
       c.groups.forEach(function(g, gi){
