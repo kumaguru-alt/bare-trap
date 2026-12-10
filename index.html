@@ -37,7 +37,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <body>
 <div class="wrap" id="root">
   <h2 style="margin:0">熊罠英雄 入力表</h2>
-  <div class="box" id="bootBox">Loading...</div>
+  <div class="box" id="bootBox">画面を準備中...</div>
 </div>
 <script>
 (function(){
@@ -46,8 +46,8 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   var NONE_VAL = "__NONE__";
   var MAX_SLOTS_PER_TARGET = 4;
   var MAX_SLOTS_PER_RIDER = 5;
+  var DEFAULT_RIDERS = ["ジェシー", "ジャセル", "ソユン", "", ""];
 
-  var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
   var showTextBox = false;
@@ -57,8 +57,9 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   var isPulling = false;
   var resetSeed = 0;
 
-  var DEFAULT_RIDERS = ["ジェシー", "ジャセル", "ソユン", "", ""];
-
+  function getRoot(){
+    return document.getElementById("root");
+  }
   function makeGroup(){
     return {
       leader: "",
@@ -73,7 +74,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   function cloneDef(){
     return [makeSheet(0), makeSheet(1)];
   }
-
   function esc(v){
     return String(v == null ? "" : v)
       .replace(/&/g, "&amp;")
@@ -341,145 +341,53 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     var targetUsed = makeArray(n, function(){ return {}; });
     var riderActive = makeArray(n, function(){ return 0; });
     var targetActive = makeArray(n, function(){ return 0; });
-    var locked = makeArray(n, function(){ return makeArray(n, function(){ return false; }); });
-    var assign = makeArray(n, function(){ return makeArray(n, function(){ return NONE_VAL; }); });
 
     for (var m = 0; m < n; m++) {
       for (var t = 0; t < n; t++) {
         if (m === t) continue;
-        var k = String(t);
-        var curVal = gs[m].planMap[k];
-        if (curVal !== undefined) {
-          locked[m][t] = true;
-          if (curVal && curVal !== NONE_VAL) {
-            assign[m][t] = curVal;
-            riderUsed[m][curVal] = (riderUsed[m][curVal] || 0) + 1;
-            targetUsed[t][curVal] = (targetUsed[t][curVal] || 0) + 1;
-            riderActive[m] += 1;
-            targetActive[t] += 1;
-          } else {
-            assign[m][t] = NONE_VAL;
-          }
+        var v = gs[m].planMap[String(t)];
+        if (v && v !== NONE_VAL) {
+          riderUsed[m][v] = 1;
+          targetUsed[t][v] = 1;
+          riderActive[m] += 1;
+          targetActive[t] += 1;
         }
       }
     }
 
-    var slots = [];
-    for (var step = 1; step < n; step++) {
-      for (var i = 0; i < n; i++) {
-        var sm = (i + resetSeed) % n;
-        var st = (sm + step + resetSeed) % n;
-        if (sm === st || locked[sm][st]) continue;
-        slots.push({ m: sm, t: st });
-      }
-    }
-
-    // Sort slots so riders with smaller pools or targets with fewer slots are placed cleanly
-    slots.sort(function(a, b){
-      var lenA = pools[a.m].length;
-      var lenB = pools[b.m].length;
-      if (lenA !== lenB) return lenA - lenB;
-      return (a.t + a.m) - (b.t + b.m);
+    // Prioritize targets with fewer assigned riders first so "無し" spreads evenly
+    var targetOrder = [];
+    for (var ti = 0; ti < n; ti++) targetOrder.push((ti + resetSeed) % n);
+    targetOrder.sort(function(a, b){
+      return targetActive[a] - targetActive[b];
     });
 
-    var bestAssign = makeArray(n, function(r){
-      return makeArray(n, function(c){ return assign[r][c]; });
-    });
-    var bestScore = -999999999;
-    var stepLimit = 250000;
-    var steps = 0;
+    for (var oi = 0; oi < targetOrder.length; oi++) {
+      var tgt = targetOrder[oi];
+      for (var rStep = 0; rStep < n; rStep++) {
+        var rdr = (rStep + tgt + resetSeed) % n;
+        if (rdr === tgt) continue;
+        var key = String(tgt);
+        if (gs[rdr].planMap[key] !== undefined) continue;
 
-    function scoreState(){
-      var filled = 0;
-      var noneByTarget = makeArray(n, function(){ return 0; });
-      for (var r = 0; r < n; r++) {
-        for (var c = 0; c < n; c++) {
-          if (r === c) continue;
-          var v = assign[r][c];
-          if (v && v !== NONE_VAL) {
-            filled += 1;
-          } else {
-            noneByTarget[c] += 1;
+        var chosen = NONE_VAL;
+        if (riderActive[rdr] < MAX_SLOTS_PER_RIDER && targetActive[tgt] < MAX_SLOTS_PER_TARGET) {
+          var pList = pools[rdr];
+          for (var c = 0; c < pList.length; c++) {
+            var cand = pList[(c + rStep + tgt + resetSeed) % pList.length];
+            if (!riderUsed[rdr][cand] && !targetUsed[tgt][cand]) {
+              chosen = cand;
+              break;
+            }
           }
         }
-      }
-      var maxTargetNone = 0;
-      var targetSkew = 0;
-      for (var tIdx = 0; tIdx < n; tIdx++) {
-        if (noneByTarget[tIdx] > maxTargetNone) maxTargetNone = noneByTarget[tIdx];
-        if (noneByTarget[tIdx] > 1) {
-          targetSkew += (noneByTarget[tIdx] - 1) * (noneByTarget[tIdx] - 1) * 4000;
+        gs[rdr].planMap[key] = chosen;
+        if (chosen !== NONE_VAL) {
+          riderUsed[rdr][chosen] = 1;
+          targetUsed[tgt][chosen] = 1;
+          riderActive[rdr] += 1;
+          targetActive[tgt] += 1;
         }
-      }
-      return filled * 100000 - maxTargetNone * 8000 - targetSkew;
-    }
-
-    function saveBest(){
-      for (var r = 0; r < n; r++) {
-        for (var c = 0; c < n; c++) {
-          bestAssign[r][c] = assign[r][c];
-        }
-      }
-    }
-
-    bestScore = scoreState();
-
-    function dfs(idx){
-      if (steps >= stepLimit) return;
-      steps += 1;
-
-      if (idx >= slots.length) {
-        var sc = scoreState();
-        if (sc > bestScore) {
-          bestScore = sc;
-          saveBest();
-        }
-        return;
-      }
-
-      var mCur = slots[idx].m;
-      var tCur = slots[idx].t;
-      var pList = pools[mCur];
-      var triedHero = false;
-
-      if (riderActive[mCur] < MAX_SLOTS_PER_RIDER && targetActive[tCur] < MAX_SLOTS_PER_TARGET && pList.length > 0) {
-        var offset = (idx + resetSeed) % pList.length;
-        for (var c = 0; c < pList.length; c++) {
-          var cand = pList[(offset + c) % pList.length];
-          if (!riderUsed[mCur][cand] && !targetUsed[tCur][cand]) {
-            triedHero = true;
-            assign[mCur][tCur] = cand;
-            riderUsed[mCur][cand] = 1;
-            targetUsed[tCur][cand] = 1;
-            riderActive[mCur] += 1;
-            targetActive[tCur] += 1;
-
-            dfs(idx + 1);
-
-            riderActive[mCur] -= 1;
-            targetActive[tCur] -= 1;
-            riderUsed[mCur][cand] = 0;
-            targetUsed[tCur][cand] = 0;
-            assign[mCur][tCur] = NONE_VAL;
-
-            if (steps >= stepLimit) return;
-          }
-        }
-      }
-
-      // Allow NONE_VAL fallback only if no hero could be placed or search budget still has room
-      if (!triedHero || steps < 120000) {
-        assign[mCur][tCur] = NONE_VAL;
-        dfs(idx + 1);
-      }
-    }
-
-    dfs(0);
-
-    for (var fm = 0; fm < n; fm++) {
-      for (var ft = 0; ft < n; ft++) {
-        if (fm === ft) continue;
-        gs[fm].planMap[String(ft)] = bestAssign[fm][ft];
       }
     }
   }
@@ -603,7 +511,8 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   }
 
   function draw(){
-    if (!root) return;
+    var rootEl = getRoot();
+    if (!rootEl) return;
     if (!db || !db.length) db = cloneDef();
     if (cur >= db.length) cur = 0;
     var sh = db[cur];
@@ -658,3 +567,156 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       h += '<button type="button" onclick="window.__addGroup()">+ 集結主 追加</button>';
     } else if (view === "list") {
       for (var si = 0; si < db.length; si++) {
+        var s = db[si];
+        h += '<h3 style="margin:4px 0 0">' + esc(s.name) + '</h3>';
+        for (var gj = 0; gj < s.groups.length; gj++) {
+          var grp = s.groups[gj];
+          h += '<div class="box"><div><b>集結主: </b>' + esc(tr(grp.leader) || "未入力") + '</div>';
+          h += '<div class="lbl">集結主 英雄: ' + esc(joinNonEmpty(grp.heroes, " / ") || "未入力") + '</div>';
+          h += '<div class="lbl">乗り英雄: ' + esc(joinNonEmpty(grp.riders, " / ") || "無し") + '</div></div>';
+        }
+      }
+    } else {
+      var p = calc(sh);
+      h += '<div class="row-tabs">';
+      for (var k = 0; k < db.length; k++) {
+        h += '<button type="button" class="' + (k === cur ? "on" : "") + '" onclick="window.__setSheet(' + k + ')">' + esc(db[k].name) + '</button>';
+      }
+      h += '<button type="button" onclick="window.__resetAuto()">自動編成し直す</button>';
+      h += '</div>';
+
+      h += '<h3 style="margin:0">' + esc(sh.name) + ' - 乗り先</h3>';
+      for (var ti = 0; ti < p.names.length; ti++) {
+        h += '<div class="box"><b>乗り先: ' + esc(p.names[ti]) + '</b>';
+        var itemsT = p.byT[ti];
+        if (!itemsT.length) h += '<div class="card-item">-</div>';
+        for (var idxT = 0; idxT < itemsT.length; idxT++) {
+          var xt = itemsT[idxT];
+          var clsT = xt.dup ? " dup" : (xt.isNone ? " none-item" : "");
+          var badgeT = xt.dup ? ' <span class="warn-txt">(被り)</span>' : "";
+          h += '<div class="card-item' + clsT + '">';
+          h += '<div>乗り手: <b>' + esc(xt.who) + '</b>' + badgeT + '</div>';
+          h += renderSelect(xt.m, xt.t, xt.rawHero, xt.pool);
+          h += '</div>';
+        }
+        h += '</div>';
+      }
+
+      h += '<h3 style="margin:6px 0 0">' + esc(sh.name) + ' - 乗り手</h3>';
+      for (var ri2 = 0; ri2 < p.names.length; ri2++) {
+        h += '<div class="box"><b>乗り手: ' + esc(p.names[ri2]) + '</b>';
+        var itemsR = p.byR[ri2];
+        if (!itemsR.length) h += '<div class="card-item">-</div>';
+        for (var idxR = 0; idxR < itemsR.length; idxR++) {
+          var xr = itemsR[idxR];
+          var clsR = xr.dup ? " dup" : (xr.isNone ? " none-item" : "");
+          var badgeR = xr.dup ? ' <span class="warn-txt">(被り)</span>' : "";
+          h += '<div class="card-item' + clsR + '">';
+          h += '<div>乗り先: <b>' + esc(xr.who) + '</b>' + badgeR + '</div>';
+          h += renderSelect(xr.m, xr.t, xr.rawHero, xr.pool);
+          h += '</div>';
+        }
+        h += '</div>';
+      }
+    }
+
+    rootEl.innerHTML = h;
+
+    if (showTextBox) {
+      var box = document.getElementById("plainTextBox");
+      if (box) {
+        box.value = makeText();
+      }
+    }
+  }
+
+  window.__setView = function(v){ view = v; statusMsg = ""; draw(); };
+  window.__setSheet = function(i){ cur = i; draw(); };
+  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
+  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
+  window.__addGroup = function(){
+    var gNew = makeGroup();
+    db[cur].groups.push(gNew);
+    for (var gi = 0; gi < db[cur].groups.length; gi++) {
+      db[cur].groups[gi].planMap = {};
+    }
+    save(true, true);
+  };
+  window.__delGroup = function(gi){
+    if (db[cur].groups.length > 1) {
+      db[cur].groups.splice(gi, 1);
+      for (var j = 0; j < db[cur].groups.length; j++) {
+        db[cur].groups[j].planMap = {};
+      }
+      save(true, true);
+    }
+  };
+  window.__renameSheet = function(v){ db[cur].name = v; save(true, true); };
+  window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
+  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
+  window.__rider = function(gi, ri, v){
+    db[cur].groups[gi].riders[ri] = v;
+    for (var j = 0; j < db[cur].groups.length; j++) {
+      db[cur].groups[j].planMap = {};
+    }
+    save(true, false);
+  };
+  window.__onSelectChange = function(selEl){
+    if (!selEl) return;
+    var m = parseInt(selEl.getAttribute("data-m"), 10);
+    var t = parseInt(selEl.getAttribute("data-t"), 10);
+    var val = selEl.value;
+    if (!db[cur] || !db[cur].groups[m] || isNaN(m) || isNaN(t)) return;
+    if (!db[cur].groups[m].planMap || typeof db[cur].groups[m].planMap !== "object") {
+      db[cur].groups[m].planMap = {};
+    }
+    db[cur].groups[m].planMap[String(t)] = val;
+    save(true, true);
+  };
+  window.__resetAuto = function(){
+    if (!db[cur]) return;
+    resetSeed = (resetSeed + 1) % 100;
+    ensurePlan(db[cur], true);
+    save(true, true);
+  };
+  window.__toggleGuide = function(){
+    showGuide = !showGuide;
+    draw();
+  };
+  window.__textBtn = function(){
+    showTextBox = !showTextBox;
+    statusMsg = "";
+    draw();
+    if (showTextBox) {
+      var box = document.getElementById("plainTextBox");
+      var txt = makeText();
+      if (box) {
+        box.value = txt;
+        try { box.focus(); box.select(); } catch(e){}
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function(){
+            setStatus("OK");
+          }, function(){
+            setStatus("Copy");
+          });
+        }
+      } catch(e){}
+    }
+  };
+  window.__pull = function(){ pull(false); };
+
+  try {
+    draw();
+    if (!hasRealUserData(db)) {
+      pull(true);
+    }
+  } catch(err) {
+    var b = document.getElementById("bootBox") || getRoot();
+    if (b) b.innerHTML = "ERR: " + (err && err.message ? err.message : String(err));
+  }
+})();
+</script>
+</body>
+</html>
