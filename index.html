@@ -84,7 +84,6 @@ input.in{
   background:#fff;
   color:var(--ink);
 }
-/* 英雄入力リスト（スマホ縦向き最適化） */
 .hero-list{display:grid;gap:8px}
 .hero-card{
   border:1px solid var(--line);
@@ -157,7 +156,6 @@ input.in{
 .pill.on-star{background:#f5b82e;border-color:#d99b16;color:#231800}
 .pill.on-skill{background:var(--accent);border-color:var(--accent);color:#fff}
 
-/* 熊罠6編成カード（縦見やすい配置） */
 .squad-card{
   border:1px solid var(--line);
   border-radius:12px;
@@ -202,7 +200,7 @@ input.in{
 .slot-role{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
 select.sel{
   flex:1;
-  max-width:230px;
+  max-width:240px;
   padding:6px 8px;
   border:1px solid #bfc8d8;
   border-radius:7px;
@@ -236,9 +234,8 @@ select.sel{
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var LS_KEY = "kuma_6squad_hero_db_v1";
+  var LS_KEY = "kuma_6squad_hero_db_v2";
 
-  // 全英雄マスター（熊罠の遠征スキル1適性順・世代別）
   var HERO_MASTER = [
     { name: "ジェロニモ", type: "歩兵", buff: "与ダメUP", base: 98 },
     { name: "レイナ",     type: "槍兵", buff: "与ダメUP", base: 96 },
@@ -268,7 +265,7 @@ select.sel{
     { name: "ジーナ",     type: "弓兵", buff: "体力系",   base: 30 }
   ];
 
-  var view = "input"; // "input" | "plan"
+  var view = "input";
   var curPlayer = 0;
   var filterOwnedOnly = false;
   var showTextBox = false;
@@ -292,7 +289,6 @@ select.sel{
     if (isNaN(n)) return min;
     return Math.max(min, Math.min(max, n));
   }
-
   function makeHeroState(owned, stars, skill1){
     return {
       owned: Boolean(owned),
@@ -300,7 +296,6 @@ select.sel{
       skill1: clamp(skill1, 0, 5)
     };
   }
-
   function makePlayer(name){
     var heroes = {};
     for (var i = 0; i < HERO_MASTER.length; i++) {
@@ -310,15 +305,12 @@ select.sel{
       name: tr(name || ""),
       heroes: heroes,
       customHeroes: [],
-      // 集結1: leaderName + 3 heroes / 参加1〜5: 5人の乗り手枠(各先頭英雄1名)
       plan: null
     };
   }
-
   function cloneDef(){
     return [makePlayer("プレイヤー1")];
   }
-
   function normalizePlayer(raw){
     var p = makePlayer("");
     if (!raw || typeof raw !== "object") return p;
@@ -349,7 +341,6 @@ select.sel{
     }
     return p;
   }
-
   function loadLocal(){
     try {
       var raw = localStorage.getItem(LS_KEY);
@@ -363,19 +354,16 @@ select.sel{
       return null;
     }
   }
-
   var db = loadLocal() || cloneDef();
 
   function saveLocal(){
     try { localStorage.setItem(LS_KEY, JSON.stringify(db)); } catch(e){}
   }
-
   function setStatus(msg){
     statusMsg = msg;
     var el = document.getElementById("statusBox");
     if (el) el.textContent = msg;
   }
-
   function hasAnyData(list){
     if (!list) return false;
     for (var i = 0; i < list.length; i++) {
@@ -387,7 +375,6 @@ select.sel{
     }
     return false;
   }
-
   function pushToGas(){
     saveLocal();
     if (!GAS || typeof fetch === "undefined" || isPulling) {
@@ -406,14 +393,12 @@ select.sel{
       setStatus("端末内に保存しました");
     });
   }
-
   function save(sync, redraw){
     saveLocal();
     if (redraw) draw();
     if (syncTimer) clearTimeout(syncTimer);
     if (sync && GAS) syncTimer = setTimeout(pushToGas, 350);
   }
-
   function extractPlayers(j){
     if (!j) return null;
     if (typeof j === "string") {
@@ -424,13 +409,11 @@ select.sel{
       target = typeof j.data === "string" ? JSON.parse(j.data) : j.data;
     }
     if (!target || typeof target.length !== "number" || !target.length) return null;
-    // 旧形式データ（groups / members）は別構造なので無視して現行維持
     if (target[0] && (target[0].groups || target[0].members)) return null;
     var out = [];
     for (var i = 0; i < target.length; i++) out.push(normalizePlayer(target[i]));
     return out.length ? out : null;
   }
-
   function pull(silent){
     if (!GAS || typeof fetch === "undefined") {
       if (!silent) setStatus("通信非対応");
@@ -474,36 +457,28 @@ select.sel{
 
   function getFullHeroList(player){
     var list = [];
-    for (var i = 0; i < HERO_MASTER.length; i++) {
-      list.push(HERO_MASTER[i]);
-    }
+    for (var i = 0; i < HERO_MASTER.length; i++) list.push(HERO_MASTER[i]);
     for (var c = 0; c < player.customHeroes.length; c++) {
       list.push({ name: player.customHeroes[c], type: "追加", buff: "自由", base: 65 });
     }
     return list;
   }
-
   function getMasterInfo(name){
     for (var i = 0; i < HERO_MASTER.length; i++) {
       if (HERO_MASTER[i].name === name) return HERO_MASTER[i];
     }
     return { name: name, type: "追加", buff: "自由", base: 65 };
   }
-
-  // 集結主向けスコア（星数＋遠征スキル1＋基礎適性）
   function calcRallyScore(name, st){
     var info = getMasterInfo(name);
     return st.stars * 30 + st.skill1 * 22 + info.base;
   }
-
-  // 参加（乗り）向けスコア（遠征スキル1 Lvを最重視＋遠征バフ適性）
   function calcJoinScore(name, st){
     var info = getMasterInfo(name);
     var buffBonus = (info.buff === "与ダメUP" || info.buff === "攻撃UP") ? 45 :
                     (info.buff === "確率ダメ" || info.buff === "被ダメUP" || info.buff === "ダメUP") ? 28 : 0;
     return st.skill1 * 40 + buffBonus + st.stars * 8 + Math.round(info.base * 0.3);
   }
-
   function getOwnedHeroes(player){
     var all = getFullHeroList(player);
     var owned = [];
@@ -525,20 +500,26 @@ select.sel{
     return owned;
   }
 
+  // 重複を絶対に起こさない自動編成（集結1: 3名、参加1〜5: 1名ずつ＝最大8枠まで重複なし）
   function buildAutoPlan(player){
     var owned = getOwnedHeroes(player);
-    // 1. 集結1の英雄3名（星数＋遠征スキル1が高い順）
+    var used = {};
+
     var byRally = owned.slice().sort(function(a, b){
       return b.rallyScore - a.rallyScore;
     });
     var rallyHeroes = ["", "", ""];
-    var used = {};
-    for (var i = 0; i < 3 && i < byRally.length; i++) {
-      rallyHeroes[i] = byRally[i].name;
-      used[byRally[i].name] = true;
+    for (var i = 0; i < 3; i++) {
+      for (var r = 0; r < byRally.length; r++) {
+        var candR = byRally[r].name;
+        if (!used[candR]) {
+          rallyHeroes[i] = candR;
+          used[candR] = true;
+          break;
+        }
+      }
     }
 
-    // 2. 参加編成5人分（集結1と重複しないように遠征スキル1重視で5名選出）
     var byJoin = owned.slice().sort(function(a, b){
       return b.joinScore - a.joinScore;
     });
@@ -546,9 +527,10 @@ select.sel{
     for (var j = 0; j < 5; j++) {
       var picked = "";
       for (var k = 0; k < byJoin.length; k++) {
-        if (!used[byJoin[k].name]) {
-          picked = byJoin[k].name;
-          used[picked] = true;
+        var candJ = byJoin[k].name;
+        if (!used[candJ]) {
+          picked = candJ;
+          used[candJ] = true;
           break;
         }
       }
@@ -598,15 +580,17 @@ select.sel{
     return lines.join("\n");
   }
 
-  function renderSelect(val, ownedList, onChangeCode){
+  function renderSelect(val, ownedList, usedMap, onChangeCode){
     var opts = ['<option value=""' + (!val ? ' selected' : '') + '>未設定</option>'];
     var found = !val;
     for (var i = 0; i < ownedList.length; i++) {
       var h = ownedList[i];
-      var sel = (h.name === val) ? ' selected' : '';
-      if (sel) found = true;
+      var isSelected = (h.name === val);
+      // 他枠で既に使われている英雄は重複防止のため選択肢から外す（現在枠で選択中のものは残す）
+      if (!isSelected && usedMap[h.name]) continue;
+      if (isSelected) found = true;
       var label = h.name + "（★" + h.stars + " / スキル" + h.skill1 + "）";
-      opts.push('<option value="' + esc(h.name) + '"' + sel + '>' + esc(label) + '</option>');
+      opts.push('<option value="' + esc(h.name) + '"' + (isSelected ? ' selected' : '') + '>' + esc(label) + '</option>');
     }
     if (!found && val) {
       opts.splice(1, 0, '<option value="' + esc(val) + '" selected>' + esc(val) + '</option>');
@@ -660,17 +644,4 @@ select.sel{
       h += '</div>';
       h += '</div>';
 
-      h += '<div class="ctrl-row">';
-      // 星数（★0〜5）
-      h += '<div class="ctrl-box">';
-      h += '<div class="ctrl-lbl">星数（★' + st.stars + '）</div>';
-      h += '<div class="pill-group">';
-      for (var s = 0; s <= 5; s++) {
-        h += '<button type="button" class="pill ' + (st.stars === s ? 'on-star' : '') + '" onclick="window.__setStar(\'' + esc(hero.name) + '\',' + s + ')">' + s + '</button>';
-      }
-      h += '</div>';
-      h += '</div>';
-
-      // 遠征スキル1（Lv.0〜5）
-      h += '<div class="ctrl-box">';
-      h += '<div class="ctrl-lbl">遠征スキル1（Lv.' + st.skill1 + '）</div>';
+      h +=
