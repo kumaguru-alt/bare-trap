@@ -8,7 +8,7 @@
 body{margin:0;background:#eceff4;color:#1d2633;font-family:sans-serif;padding:16px}
 .wrap{max-width:760px;margin:0 auto;display:grid;gap:12px}
 .row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;font-weight:700}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;color:#1d2633;font-weight:700}
 button.on{background:#263241;color:#fff;border-color:#263241}
 button.guide-btn{background:#eef3fa;color:#263241;border-color:#b8c6db}
 button.guide-btn.on{background:#34495e;color:#fff;border-color:#34495e}
@@ -23,7 +23,7 @@ button.guide-btn.on{background:#34495e;color:#fff;border-color:#34495e}
 .head input{flex:1;background:transparent;border:0;border-bottom:1px dashed #aaa;color:#fff;font-size:15px;font-weight:700;padding:4px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media(max-width:520px){.grid3{grid-template-columns:1fr}}
-input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;box-sizing:border-box}
+input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;background:#fff;color:#1d2633;box-sizing:border-box}
 .lbl{font-size:12px;font-weight:700;color:#5c6678}
 .card-item{border:1px solid #e2e7f0;border-radius:10px;padding:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .card-item.dup{border-color:#e08a82;background:#fff5f4}
@@ -32,7 +32,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 .warn-txt{font-size:12px;color:#b4433a;font-weight:700}
 .none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
 .msg{font-size:12px;color:#5c6678}
-.copy-area{width:100%;min-height:160px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fbfcfe;box-sizing:border-box}
+.copy-area{width:100%;min-height:180px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;line-height:1.5;background:#fff;color:#1d2633;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -381,7 +381,6 @@ try {
       }
     }
 
-    // Order slots so riders with fewer remaining options or later indices still get fair turns
     var slots = [];
     for (var step = 1; step < n; step++) {
       for (var rIdx = 0; rIdx < n; rIdx++) {
@@ -392,14 +391,9 @@ try {
       }
     }
 
-    var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
-    var bestScore = -999999999;
-    var stepLimit = 800000;
-    var steps = 0;
-
-    function scoreCurrent(){
+    function evaluateMatrix(mat){
       var filled = 0;
-      var dupPenalty = 0;
+      var dupCount = 0;
       var nonePerRider = makeArray(n, function(){ return 0; });
       var rMap = makeArray(n, function(){ return {}; });
       var tMap = makeArray(n, function(){ return {}; });
@@ -407,7 +401,7 @@ try {
       for (var i = 0; i < n; i++) {
         for (var j = 0; j < n; j++) {
           if (i === j) continue;
-          var v = assign[i][j];
+          var v = mat[i][j];
           if (v && v !== NONE_VAL) {
             filled += 1;
             rMap[i][v] = (rMap[i][v] || 0) + 1;
@@ -421,31 +415,39 @@ try {
       for (var a = 0; a < n; a++) {
         for (var hk in rMap[a]) {
           if (Object.prototype.hasOwnProperty.call(rMap[a], hk) && rMap[a][hk] > 1) {
-            dupPenalty += (rMap[a][hk] - 1) * 5000;
+            dupCount += (rMap[a][hk] - 1);
           }
         }
         for (var tk in tMap[a]) {
           if (Object.prototype.hasOwnProperty.call(tMap[a], tk) && tMap[a][tk] > 1) {
-            dupPenalty += (tMap[a][tk] - 1) * 5000;
+            dupCount += (tMap[a][tk] - 1);
           }
         }
       }
 
-      // Strongly penalize unequal "無し" counts across riders
       var maxNone = 0;
       var skewPenalty = 0;
       for (var r = 0; r < n; r++) {
         if (nonePerRider[r] > maxNone) maxNone = nonePerRider[r];
         if (nonePerRider[r] > 1) {
-          skewPenalty += (nonePerRider[r] - 1) * (nonePerRider[r] - 1) * 6000;
+          skewPenalty += (nonePerRider[r] - 1) * (nonePerRider[r] - 1) * 5000;
         }
       }
       if (maxNone > 1) {
-        skewPenalty += (maxNone - 1) * 10000;
+        skewPenalty += (maxNone - 1) * 8000;
       }
 
-      return filled * 100000 - dupPenalty - skewPenalty;
+      return {
+        filled: filled,
+        dupCount: dupCount,
+        score: filled * 100000 - dupCount * 5000 - skewPenalty
+      };
     }
+
+    var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
+    var bestScore = -999999999;
+    var stepLimit = 120000;
+    var steps = 0;
 
     function snapshot(){
       for (var i = 0; i < n; i++) {
@@ -460,9 +462,9 @@ try {
       steps += 1;
 
       if (idx >= slots.length) {
-        var sc = scoreCurrent();
-        if (sc > bestScore) {
-          bestScore = sc;
+        var ev = evaluateMatrix(assign);
+        if (ev.score > bestScore) {
+          bestScore = ev.score;
           snapshot();
         }
         return;
@@ -498,7 +500,7 @@ try {
         }
       }
 
-      if (!placedAny || steps < 450000) {
+      if (!placedAny || steps < 60000) {
         assign[sm][st] = NONE_VAL;
         backtrack(idx + 1);
         assign[sm][st] = null;
@@ -507,10 +509,88 @@ try {
 
     backtrack(0);
 
+    var curMat = makeArray(n, function(r){
+      return makeArray(n, function(c){
+        if (r === c) return NONE_VAL;
+        return (bestAssign[r][c] && bestAssign[r][c] !== NONE_VAL) ? bestAssign[r][c] : NONE_VAL;
+      });
+    });
+
+    function usedByRider(mat, rIdx, heroName){
+      for (var c = 0; c < n; c++) {
+        if (c !== rIdx && mat[rIdx][c] === heroName) return true;
+      }
+      return false;
+    }
+    function usedByTarget(mat, tIdx, heroName){
+      for (var r = 0; r < n; r++) {
+        if (r !== tIdx && mat[r][tIdx] === heroName) return true;
+      }
+      return false;
+    }
+
+    var improved = true;
+    var passCount = 0;
+    while (improved && passCount < 30) {
+      improved = false;
+      passCount += 1;
+      var baseEv = evaluateMatrix(curMat);
+
+      for (var rm2 = 0; rm2 < n && !improved; rm2++) {
+        for (var rt2 = 0; rt2 < n && !improved; rt2++) {
+          if (rm2 === rt2 || locked[rm2][rt2]) continue;
+          if (curMat[rm2][rt2] !== NONE_VAL) continue;
+
+          var pList2 = pools[rm2];
+          for (var pi = 0; pi < pList2.length && !improved; pi++) {
+            var hCand = pList2[pi];
+
+            if (!usedByRider(curMat, rm2, hCand) && !usedByTarget(curMat, rt2, hCand)) {
+              var oldVal = curMat[rm2][rt2];
+              curMat[rm2][rt2] = hCand;
+              var nextEv = evaluateMatrix(curMat);
+              if (nextEv.score > baseEv.score) {
+                improved = true;
+              } else {
+                curMat[rm2][rt2] = oldVal;
+              }
+              continue;
+            }
+
+            for (var tOther = 0; tOther < n && !improved; tOther++) {
+              if (tOther === rm2 || tOther === rt2 || locked[rm2][tOther]) continue;
+              if (curMat[rm2][tOther] === hCand && !usedByTarget(curMat, rt2, hCand)) {
+                var savedOther = curMat[rm2][tOther];
+                var savedTarget = curMat[rm2][rt2];
+                curMat[rm2][rt2] = hCand;
+                curMat[rm2][tOther] = NONE_VAL;
+
+                for (var pi2 = 0; pi2 < pList2.length; pi2++) {
+                  var hAlt = pList2[pi2];
+                  if (!usedByRider(curMat, rm2, hAlt) && !usedByTarget(curMat, tOther, hAlt)) {
+                    curMat[rm2][tOther] = hAlt;
+                    break;
+                  }
+                }
+
+                var swapEv = evaluateMatrix(curMat);
+                if (swapEv.score > baseEv.score) {
+                  improved = true;
+                } else {
+                  curMat[rm2][tOther] = savedOther;
+                  curMat[rm2][rt2] = savedTarget;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
     for (var fm = 0; fm < n; fm++) {
       for (var ft = 0; ft < n; ft++) {
         if (fm === ft) continue;
-        var val = bestAssign[fm][ft];
+        var val = curMat[fm][ft];
         gs[fm].planMap[String(ft)] = (val && val !== NONE_VAL) ? val : NONE_VAL;
       }
     }
@@ -575,51 +655,4 @@ try {
     var p = calc(sh);
     var lines = [];
     lines.push("[" + sh.name + "]");
-    for (var ri = 0; ri < p.names.length; ri++) {
-      lines.push(T_RIDER + ":" + p.names[ri]);
-      var listR = p.byR[ri];
-      for (var k = 0; k < listR.length; k++) {
-        var rowTxt = "  " + T_ARROW + T_TARGET + ":" + listR[k].who + " : " + listR[k].hero;
-        if (listR[k].dup) rowTxt += " (" + T_DUP + ")";
-        lines.push(rowTxt);
-      }
-    }
-    return lines.join("\n");
-  }
-
-  function renderSelect(m, t, rawHero, pool){
-    var noneSel = (rawHero === NONE_VAL) ? " selected" : "";
-    var opts = ['<option value="' + NONE_VAL + '"' + noneSel + '>' + T_NONE + '</option>'];
-    var list = pool.slice(0);
-    if (rawHero && rawHero !== NONE_VAL && indexOfVal(list, rawHero) === -1) {
-      list.unshift(rawHero);
-    }
-    for (var i = 0; i < list.length; i++) {
-      var h = list[i];
-      var sel = (h === rawHero) ? " selected" : "";
-      opts.push('<option value="' + esc(h) + '"' + sel + '>' + esc(h) + '</option>');
-    }
-    return '<select class="sel" data-m="' + m + '" data-t="' + t + '" onchange="window.__onSelectChange(this)">' + opts.join("") + '</select>';
-  }
-
-  function renderGuidePopup(){
-    if (!showGuide) return "";
-    var out = "";
-    out += '<div class="guide-box" id="guidePopup">';
-    out += '<div class="guide-top">';
-    out += '<span class="guide-title">\u{1F43B} \u718A\u7F60\u96C6\u7D50\u306E\u4E57\u308A\u82F1\u96C4</span>';
-    out += '<button type="button" onclick="window.__toggleGuide()">\u9589\u3058\u308B</button>';
-    out += '</div>';
-
-    out += '<div class="guide-sec">';
-    out += '<div class="guide-sec-title">\u2B07 \u7B2C1\u9060\u5F81\u30B9\u30AD\u30EB Lv5 \u306E\u52B9\u679C</div>';
-    out += '<div>\u30FB\u30B8\u30A7\u30B7\u30FC\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
-    out += '<div>\u30FB\u30B8\u30E3\u30BB\u30EB\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
-    out += '<div>\u30FB\u30BD\u30E6\u30F3\uFF1A\u653B\u6483\u529B 25% UP</div>';
-    out += '<div>\u30FB\u30B8\u30A7\u30ED\u30CB\u30E2\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
-    out += '<div>\u30FB\u30EC\u30A4\u30CA\uFF1A\u4E0E\u30C0\u30E1 30% UP</div>';
-    out += '</div>';
-
-    out += '<div class="guide-sec">';
-    out += '<div class="guide-sec-title">\u2B06 \u306B\u7121\u3044\u5834\u5408\u306F\u4E0B\u8A18\u304B\u3089</div>';
-    out += '<div>\u30FB\u30DF\u30A2\uFF1A50% \u78BA
+    for (var ri = 0;
