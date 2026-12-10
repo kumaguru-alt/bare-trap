@@ -399,7 +399,7 @@ try {
       }
     }
 
-    // Add remaining unlocked slots for riders who still have capacity
+    // Add remaining unlocked slots
     for (var m2 = 0; m2 < n; m2++) {
       for (var t2 = 0; t2 < n; t2++) {
         if (m2 === t2 || locked[m2][t2]) continue;
@@ -416,8 +416,9 @@ try {
 
     var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
     var bestFilled = -1;
-    var stepLimit = 25000;
+    var stepLimit = 120000;
     var steps = 0;
+    var maxPossibleFilled = slots.length;
 
     function countFilled(){
       var cnt = 0;
@@ -438,29 +439,29 @@ try {
     }
 
     function backtrack(idx){
-      if (steps >= stepLimit) return;
+      if (steps >= stepLimit || bestFilled === maxPossibleFilled) return;
       steps += 1;
 
       var curFilled = countFilled();
       if (curFilled > bestFilled) {
         bestFilled = curFilled;
         snapshot();
+        if (bestFilled === maxPossibleFilled) return;
       }
       if (idx >= slots.length) return;
+      if (curFilled + (slots.length - idx) <= bestFilled) return;
 
       var sm = slots[idx].m;
       var st = slots[idx].t;
       var pList = pools[sm];
+      var placedAny = false;
 
-      var canPlace = (targetActiveCount[st] < MAX_SLOTS_PER_TARGET) &&
-                     (riderActiveCount[sm] < MAX_SLOTS_PER_RIDER) &&
-                     (pList && pList.length > 0);
-
-      if (canPlace) {
+      if (targetActiveCount[st] < MAX_SLOTS_PER_TARGET && riderActiveCount[sm] < MAX_SLOTS_PER_RIDER && pList && pList.length > 0) {
         var startIdx = (idx + st) % pList.length;
         for (var c = 0; c < pList.length; c++) {
           var cand = pList[(startIdx + c) % pList.length];
           if (!(riderHeroCount[sm][cand] > 0) && !(targetHeroCount[st][cand] > 0)) {
+            placedAny = true;
             assign[sm][st] = cand;
             riderActiveCount[sm] += 1;
             targetActiveCount[st] += 1;
@@ -474,14 +475,17 @@ try {
             riderActiveCount[sm] -= 1;
             targetActiveCount[st] -= 1;
             assign[sm][st] = null;
+
+            if (bestFilled === maxPossibleFilled || steps >= stepLimit) return;
           }
         }
       }
 
-      // Allow NONE if no hero can be placed or to explore alternative arrangements
-      assign[sm][st] = NONE_VAL;
-      backtrack(idx + 1);
-      assign[sm][st] = null;
+      if (!placedAny) {
+        assign[sm][st] = NONE_VAL;
+        backtrack(idx + 1);
+        assign[sm][st] = null;
+      }
     }
 
     backtrack(0);
@@ -707,104 +711,4 @@ try {
         h += '</div>';
       }
 
-      h += '<h3 style="margin:6px 0 0">' + esc(sh.name) + ' - ' + T_RIDER + '</h3>';
-      for (var ri2 = 0; ri2 < p.names.length; ri2++) {
-        h += '<div class="box"><b>' + T_RIDER + ': ' + esc(p.names[ri2]) + '</b>';
-        var itemsR = p.byR[ri2];
-        if (!itemsR.length) h += '<div class="card-item">-</div>';
-        for (var idxR = 0; idxR < itemsR.length; idxR++) {
-          var xr = itemsR[idxR];
-          var clsR = xr.dup ? " dup" : (xr.isNone ? " none-item" : "");
-          var badgeR = xr.dup ? ' <span class="warn-txt">(' + T_DUP + ')</span>' : "";
-          h += '<div class="card-item' + clsR + '">';
-          h += '<div>' + T_TARGET + ': <b>' + esc(xr.who) + '</b>' + badgeR + '</div>';
-          h += renderSelect(xr.m, xr.t, xr.rawHero, xr.pool);
-          h += '</div>';
-        }
-        h += '</div>';
-      }
-    }
-
-    root.innerHTML = h;
-  }
-
-  window.__setView = function(v){ view = v; statusMsg = ""; draw(); };
-  window.__setSheet = function(i){ cur = i; draw(); };
-  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
-  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
-  window.__addGroup = function(){
-    var gNew = makeGroup();
-    db[cur].groups.push(gNew);
-    for (var gi = 0; gi < db[cur].groups.length; gi++) {
-      db[cur].groups[gi].planMap = {};
-    }
-    save(true, true);
-  };
-  window.__delGroup = function(gi){
-    if (db[cur].groups.length > 1) {
-      db[cur].groups.splice(gi, 1);
-      for (var j = 0; j < db[cur].groups.length; j++) {
-        db[cur].groups[j].planMap = {};
-      }
-      save(true, true);
-    }
-  };
-  window.__renameSheet = function(v){ db[cur].name = v; save(true, true); };
-  window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
-  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
-  window.__rider = function(gi, ri, v){
-    db[cur].groups[gi].riders[ri] = v;
-    for (var j = 0; j < db[cur].groups.length; j++) {
-      db[cur].groups[j].planMap = {};
-    }
-    save(true, false);
-  };
-  window.__setManual = function(m, t, val){
-    if (!db[cur] || !db[cur].groups[m]) return;
-    ensurePlan(db[cur], false);
-    db[cur].groups[m].planMap[String(t)] = val;
-    save(true, true);
-  };
-  window.__resetAuto = function(){
-    if (!db[cur]) return;
-    ensurePlan(db[cur], true);
-    save(true, true);
-  };
-  window.__toggleGuide = function(){
-    showGuide = !showGuide;
-    draw();
-  };
-  window.__textBtn = function(){
-    var txt = makeText();
-    showTextBox = !showTextBox;
-    statusMsg = "";
-    draw();
-    if (showTextBox) {
-      var box = document.getElementById("plainTextBox");
-      if (box) {
-        try { box.focus(); box.select(); } catch(e){}
-      }
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function(){
-            setStatus("OK");
-          }, function(){
-            setStatus("Copy");
-          });
-        }
-      } catch(e){}
-    }
-  };
-  window.__pull = function(){ pull(false); };
-
-  draw();
-  if (!hasRealUserData(db)) {
-    pull(true);
-  }
-} catch(err) {
-  var b = document.getElementById("bootBox") || document.getElementById("root");
-  if (b) b.innerHTML = "ERR: " + (err && err.message ? err.message : String(err));
-}
-</script>
-</body>
-</html>
+      h += '<h3 style="margin:6px 0 0">' + esc(
