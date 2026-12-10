@@ -357,7 +357,8 @@ try {
     var targetActiveCount = makeArray(n, function(){ return 0; });
     var riderHeroCount = makeArray(n, function(){ return {}; });
     var targetHeroCount = makeArray(n, function(){ return {}; });
-    var totalHeroUsage = {};
+    var locked = makeArray(n, function(){ return makeArray(n, function(){ return false; }); });
+    var assign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
 
     // Preserve any existing planMap entries first
     for (var m = 0; m < n; m++) {
@@ -366,92 +367,130 @@ try {
         var k = String(t);
         var curVal = gs[m].planMap[k];
         if (curVal !== undefined) {
+          locked[m][t] = true;
           if (curVal && curVal !== NONE_VAL) {
             if (targetActiveCount[t] >= MAX_SLOTS_PER_TARGET || riderActiveCount[m] >= MAX_SLOTS_PER_RIDER) {
+              assign[m][t] = NONE_VAL;
               gs[m].planMap[k] = NONE_VAL;
             } else {
+              assign[m][t] = curVal;
               riderActiveCount[m] += 1;
               targetActiveCount[t] += 1;
               riderHeroCount[m][curVal] = (riderHeroCount[m][curVal] || 0) + 1;
               targetHeroCount[t][curVal] = (targetHeroCount[t][curVal] || 0) + 1;
-              totalHeroUsage[curVal] = (totalHeroUsage[curVal] || 0) + 1;
             }
+          } else {
+            assign[m][t] = NONE_VAL;
           }
         }
       }
     }
 
-    // Fill each target (集結乗り4枠) completely with registered heroes
+    // Build list of unlocked slots ordered by target (集結乗り4枠を優先して埋める)
+    var slots = [];
     for (var rt = 0; rt < n; rt++) {
-      if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
-
-      for (var step = 1; step < n && targetActiveCount[rt] < MAX_SLOTS_PER_TARGET; step++) {
+      var addedForTarget = 0;
+      for (var step = 1; step < n && (targetActiveCount[rt] + addedForTarget) < MAX_SLOTS_PER_TARGET; step++) {
         var rm = (rt + step) % n;
         if (rm === rt) continue;
-        var key = String(rt);
-        if (gs[rm].planMap[key] !== undefined) continue;
-        if (riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER) continue;
-
-        var pList = pools[rm];
-        if (!pList || pList.length === 0) continue;
-
-        var bestHero = null;
-        var bestScore = 999999999;
-
-        for (var ci = 0; ci < pList.length; ci++) {
-          var cand = pList[ci];
-          if (!(riderHeroCount[rm][cand] > 0) && !(targetHeroCount[rt][cand] > 0)) {
-            var sc = (totalHeroUsage[cand] || 0) * 100 + ci * 15 + step * 5;
-            if (sc < bestScore) {
-              bestScore = sc;
-              bestHero = cand;
-            }
-          }
-        }
-
-        if (bestHero) {
-          gs[rm].planMap[key] = bestHero;
-          riderActiveCount[rm] += 1;
-          targetActiveCount[rt] += 1;
-          riderHeroCount[rm][bestHero] = (riderHeroCount[rm][bestHero] || 0) + 1;
-          targetHeroCount[rt][bestHero] = (targetHeroCount[rt][bestHero] || 0) + 1;
-          totalHeroUsage[bestHero] = (totalHeroUsage[bestHero] || 0) + 1;
-        }
+        if (locked[rm][rt]) continue;
+        slots.push({ m: rm, t: rt });
+        addedForTarget += 1;
       }
     }
 
-    // Fill any remaining unassigned slots
+    // Add remaining unlocked slots for riders who still have capacity
     for (var m2 = 0; m2 < n; m2++) {
-      var p2 = pools[m2];
       for (var t2 = 0; t2 < n; t2++) {
-        if (t2 === m2) continue;
-        var k2 = String(t2);
-        if (gs[m2].planMap[k2] !== undefined) continue;
-
-        if (!p2 || p2.length === 0 || riderActiveCount[m2] >= MAX_SLOTS_PER_RIDER || targetActiveCount[t2] >= MAX_SLOTS_PER_TARGET) {
-          gs[m2].planMap[k2] = NONE_VAL;
-          continue;
-        }
-
-        var chosen = null;
-        for (var c2 = 0; c2 < p2.length; c2++) {
-          var cand2 = p2[(c2 + t2) % p2.length];
-          if (!(riderHeroCount[m2][cand2] > 0) && !(targetHeroCount[t2][cand2] > 0)) {
-            chosen = cand2;
+        if (m2 === t2 || locked[m2][t2]) continue;
+        var already = false;
+        for (var si = 0; si < slots.length; si++) {
+          if (slots[si].m === m2 && slots[si].t === t2) {
+            already = true;
             break;
           }
         }
+        if (!already) slots.push({ m: m2, t: t2 });
+      }
+    }
 
-        if (chosen) {
-          gs[m2].planMap[k2] = chosen;
-          riderActiveCount[m2] += 1;
-          targetActiveCount[t2] += 1;
-          riderHeroCount[m2][chosen] = (riderHeroCount[m2][chosen] || 0) + 1;
-          targetHeroCount[t2][chosen] = (targetHeroCount[t2][chosen] || 0) + 1;
-          totalHeroUsage[chosen] = (totalHeroUsage[chosen] || 0) + 1;
-        } else {
-          gs[m2].planMap[k2] = NONE_VAL;
+    var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
+    var bestFilled = -1;
+    var stepLimit = 25000;
+    var steps = 0;
+
+    function countFilled(){
+      var cnt = 0;
+      for (var i = 0; i < n; i++) {
+        for (var j = 0; j < n; j++) {
+          if (i !== j && assign[i][j] && assign[i][j] !== NONE_VAL) cnt += 1;
         }
+      }
+      return cnt;
+    }
+
+    function snapshot(){
+      for (var i = 0; i < n; i++) {
+        for (var j = 0; j < n; j++) {
+          bestAssign[i][j] = assign[i][j];
+        }
+      }
+    }
+
+    function backtrack(idx){
+      if (steps >= stepLimit) return;
+      steps += 1;
+
+      var curFilled = countFilled();
+      if (curFilled > bestFilled) {
+        bestFilled = curFilled;
+        snapshot();
+      }
+      if (idx >= slots.length) return;
+
+      var sm = slots[idx].m;
+      var st = slots[idx].t;
+      var pList = pools[sm];
+
+      var canPlace = (targetActiveCount[st] < MAX_SLOTS_PER_TARGET) &&
+                     (riderActiveCount[sm] < MAX_SLOTS_PER_RIDER) &&
+                     (pList && pList.length > 0);
+
+      if (canPlace) {
+        var startIdx = (idx + st) % pList.length;
+        for (var c = 0; c < pList.length; c++) {
+          var cand = pList[(startIdx + c) % pList.length];
+          if (!(riderHeroCount[sm][cand] > 0) && !(targetHeroCount[st][cand] > 0)) {
+            assign[sm][st] = cand;
+            riderActiveCount[sm] += 1;
+            targetActiveCount[st] += 1;
+            riderHeroCount[sm][cand] = (riderHeroCount[sm][cand] || 0) + 1;
+            targetHeroCount[st][cand] = (targetHeroCount[st][cand] || 0) + 1;
+
+            backtrack(idx + 1);
+
+            riderHeroCount[sm][cand] -= 1;
+            targetHeroCount[st][cand] -= 1;
+            riderActiveCount[sm] -= 1;
+            targetActiveCount[st] -= 1;
+            assign[sm][st] = null;
+          }
+        }
+      }
+
+      // Allow NONE if no hero can be placed or to explore alternative arrangements
+      assign[sm][st] = NONE_VAL;
+      backtrack(idx + 1);
+      assign[sm][st] = null;
+    }
+
+    backtrack(0);
+
+    for (var fm = 0; fm < n; fm++) {
+      for (var ft = 0; ft < n; ft++) {
+        if (fm === ft) continue;
+        var val = bestAssign[fm][ft];
+        gs[fm].planMap[String(ft)] = (val && val !== NONE_VAL) ? val : NONE_VAL;
       }
     }
   }
