@@ -381,14 +381,24 @@ try {
       }
     }
 
-    // Pass 1: Place every registered hero of each rider into an open target where it doesn't duplicate
+    // Order riders with fewer registered heroes first so riders with 5 heroes
+    // have more open slots left and can fill all 5 slots without getting stuck.
+    var riderOrder = [];
+    for (var ro = 0; ro < n; ro++) riderOrder.push(ro);
+    riderOrder.sort(function(a, b){
+      if (pools[a].length !== pools[b].length) return pools[b].length - pools[a].length;
+      return a - b;
+    });
+
+    // Pass 1: Assign each registered hero of each rider in shifted target order
     var maxPool = 0;
     for (var pi = 0; pi < n; pi++) {
       if (pools[pi].length > maxPool) maxPool = pools[pi].length;
     }
 
     for (var hSlot = 0; hSlot < maxPool; hSlot++) {
-      for (var rm = 0; rm < n; rm++) {
+      for (var oi = 0; oi < riderOrder.length; oi++) {
+        var rm = riderOrder[oi];
         var pList = pools[rm];
         if (!pList || hSlot >= pList.length) continue;
         var heroName = pList[hSlot];
@@ -406,7 +416,7 @@ try {
           if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
           if ((targetHeroCount[rt][heroName] || 0) > 0) continue;
 
-          var sc = targetActiveCount[rt] * 200 + (totalHeroUsage[heroName] || 0) * 90 + step * 10;
+          var sc = targetActiveCount[rt] * 250 + (totalHeroUsage[heroName] || 0) * 100 + step * 10;
           if (sc < bestScore) {
             bestScore = sc;
             bestT = rt;
