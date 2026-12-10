@@ -419,50 +419,29 @@ try {
 
     var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
     var bestScore = -999999999;
-    var stepLimit = 200000;
+    var stepLimit = 150000;
     var steps = 0;
 
     function scoreCurrent(){
       var filled = 0;
-      var dupPenalty = 0;
       var nonePerRider = makeArray(n, function(){ return 0; });
-
-      var rMap = makeArray(n, function(){ return {}; });
-      var tMap = makeArray(n, function(){ return {}; });
-
       for (var i = 0; i < n; i++) {
         for (var j = 0; j < n; j++) {
           if (i === j) continue;
           var v = assign[i][j];
           if (v && v !== NONE_VAL) {
             filled += 1;
-            rMap[i][v] = (rMap[i][v] || 0) + 1;
-            tMap[j][v] = (tMap[j][v] || 0) + 1;
           } else {
             nonePerRider[i] += 1;
           }
         }
       }
-
-      for (var a = 0; a < n; a++) {
-        for (var hk in rMap[a]) {
-          if (Object.prototype.hasOwnProperty.call(rMap[a], hk) && rMap[a][hk] > 1) {
-            dupPenalty += (rMap[a][hk] - 1) * 50000;
-          }
-        }
-        for (var tk in tMap[a]) {
-          if (Object.prototype.hasOwnProperty.call(tMap[a], tk) && tMap[a][tk] > 1) {
-            dupPenalty += (tMap[a][tk] - 1) * 50000;
-          }
-        }
-      }
-
       var maxNone = 0;
       for (var r = 0; r < n; r++) {
         if (nonePerRider[r] > maxNone) maxNone = nonePerRider[r];
       }
-
-      return filled * 10000 - dupPenalty - maxNone * 250;
+      // Maximize filled slots first, then minimize max NONE per rider (spread NONE evenly across riders)
+      return filled * 10000 - maxNone * 250;
     }
 
     function snapshot(){
