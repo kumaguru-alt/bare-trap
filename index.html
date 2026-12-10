@@ -361,7 +361,6 @@ try {
     var locked = makeArray(n, function(){ return makeArray(n, function(){ return false; }); });
     var assign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
 
-    // Preserve any existing planMap entries first
     for (var m = 0; m < n; m++) {
       for (var t = 0; t < n; t++) {
         if (t === m) continue;
@@ -387,39 +386,30 @@ try {
       }
     }
 
-    // Build slots in standard target-first order so each target gets 4 slots cleanly
+    // Build all unlocked (m, t) slots
     var slots = [];
-    for (var rt = 0; rt < n; rt++) {
-      var addedForTarget = 0;
-      for (var step = 1; step < n && (targetActiveCount[rt] + addedForTarget) < MAX_SLOTS_PER_TARGET; step++) {
-        var rm = (rt + step) % n;
-        if (rm === rt) continue;
-        if (locked[rm][rt]) continue;
-        slots.push({ m: rm, t: rt });
-        addedForTarget += 1;
+    for (var m2 = 0; m2 < n; m2++) {
+      var riderIdx = (m2 + resetSeed) % n;
+      for (var t2 = 0; t2 < n; t2++) {
+        if (riderIdx === t2 || locked[riderIdx][t2]) continue;
+        slots.push({ m: riderIdx, t: t2 });
       }
     }
 
-    for (var m2 = 0; m2 < n; m2++) {
-      for (var t2 = 0; t2 < n; t2++) {
-        if (m2 === t2 || locked[m2][t2]) continue;
-        var already = false;
-        for (var si = 0; si < slots.length; si++) {
-          if (slots[si].m === m2 && slots[si].t === t2) {
-            already = true;
-            break;
-          }
-        }
-        if (!already) slots.push({ m: m2, t: t2 });
-      }
+    // Theoretical max filled slots for n riders (each can use at most min(n-1, pool.length) heroes)
+    var maxPossibleFilled = 0;
+    for (var rMax = 0; rMax < n; rMax++) {
+      var cap = Math.min(n - 1, pools[rMax].length);
+      maxPossibleFilled += cap;
     }
 
     var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
     var bestScore = -999999999;
-    var stepLimit = 180000;
+    var bestFilled = -1;
+    var stepLimit = 300000;
     var steps = 0;
 
-    function scoreCurrent(){
+    function evalAssign(){
       var filled = 0;
       var dupPenalty = 0;
       var rMap = makeArray(n, function(){ return {}; });
@@ -440,18 +430,20 @@ try {
       for (var a = 0; a < n; a++) {
         for (var hk in rMap[a]) {
           if (Object.prototype.hasOwnProperty.call(rMap[a], hk) && rMap[a][hk] > 1) {
-            dupPenalty += (rMap[a][hk] - 1) * 5000;
+            dupPenalty += (rMap[a][hk] - 1) * 4000;
           }
         }
         for (var tk in tMap[a]) {
           if (Object.prototype.hasOwnProperty.call(tMap[a], tk) && tMap[a][tk] > 1) {
-            dupPenalty += (tMap[a][tk] - 1) * 5000;
+            dupPenalty += (tMap[a][tk] - 1) * 4000;
           }
         }
       }
 
-      // Prioritize maximizing filled slots first, then reducing duplicates
-      return filled * 100000 - dupPenalty;
+      return {
+        filled: filled,
+        score: filled * 100000 - dupPenalty
+      };
     }
 
     function snapshot(){
@@ -467,9 +459,10 @@ try {
       steps += 1;
 
       if (idx >= slots.length) {
-        var sc = scoreCurrent();
-        if (sc > bestScore) {
-          bestScore = sc;
+        var res = evalAssign();
+        if (res.score > bestScore) {
+          bestScore = res.score;
+          bestFilled = res.filled;
           snapshot();
         }
         return;
@@ -480,7 +473,7 @@ try {
       var pList = pools[sm];
       var placedAny = false;
 
-      if (targetActiveCount[st] < MAX_SLOTS_PER_TARGET && riderActiveCount[sm] < MAX_SLOTS_PER_RIDER && pList && pList.length > 0) {
+      if (riderActiveCount[sm] < MAX_SLOTS_PER_RIDER && pList && pList.length > 0) {
         var startIdx = (idx + st + resetSeed) % pList.length;
         for (var c = 0; c < pList.length; c++) {
           var cand = pList[(startIdx + c) % pList.length];
@@ -505,7 +498,7 @@ try {
         }
       }
 
-      if (!placedAny) {
+      if (!placedAny || bestFilled < maxPossibleFilled) {
         assign[sm][st] = NONE_VAL;
         backtrack(idx + 1);
         assign[sm][st] = null;
