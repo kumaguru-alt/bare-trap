@@ -3,88 +3,784 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>熊罠英雄 入力表</title>
+<title>熊罠 手持ち英雄＆オススメ編成</title>
 <style>
-:root{--ink:#1d2633;--navy:#263241;--muted:#5c6678;--line:#e2e7f0;--bg:#eceff4;--red:#b4433a}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:14px}
-.wrap{max-width:760px;margin:0 auto;display:grid;gap:12px}.row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button{font:inherit;cursor:pointer;border-radius:9px;padding:9px 13px;border:1px solid #cbd2df;background:#fff;color:var(--ink);font-weight:700}button.on{background:var(--navy);color:#fff;border-color:var(--navy)}button.guide-btn{background:#eef3fa;color:var(--navy);border-color:#b8c6db}
-.box{background:#fff;border-radius:13px;padding:14px;display:grid;gap:9px;box-shadow:0 1px 4px #0000000c}.head{background:var(--navy);color:#fff;margin:-14px -14px 4px;padding:11px 13px;border-radius:13px 13px 0 0;display:flex;gap:8px;align-items:center}.head input{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px dashed #aaa;color:#fff;font-size:16px;font-weight:700;padding:5px}
-.lbl{font-size:12px;font-weight:700;color:var(--muted)}input.in{width:100%;padding:9px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}.team{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:7px;background:#fafbfd}.team-title{font-weight:800;font-size:14px}.hero-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}@media(max-width:520px){.hero-grid{grid-template-columns:1fr}}
-.card-item{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.card-item.dup{border-color:#e08a82;background:#fff5f4}.card-item.none-item{border-color:#e5d8b8;background:#fffdf7}select.sel{padding:7px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inherit;font-weight:700;background:#fff;color:var(--ink);max-width:55%}.warn-txt{font-size:12px;color:var(--red);font-weight:700}.msg{font-size:12px;color:var(--muted)}.copy-area{width:100%;min-height:180px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;line-height:1.5;background:#fff;color:var(--ink)}
-.guide-box{background:#fff;border:2px solid #9fb0c7;border-radius:12px;padding:14px;display:grid;gap:10px}.guide-top{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}.guide-sec{background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:4px;font-size:13px;line-height:1.55}.guide-warn{background:#fff5f4;border:1px solid #e08a82;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;color:var(--red)}.card-hero{font-size:14px;line-height:1.65;font-weight:700;color:var(--muted)}.subtle{font-size:12px;color:var(--muted)}
+:root{
+  --ink:#1d2633;
+  --navy:#263241;
+  --muted:#5c6678;
+  --line:#e2e7f0;
+  --bg:#eceff4;
+  --accent:#2b5c8f;
+  --accent-bg:#eef4fb;
+  --slot-bg:#f2f4f7;
+  --warn-bg:#fff5f4;
+  --warn-bd:#e08a82;
+  --warn:#b4433a;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  padding:14px;
+}
+.wrap{max-width:780px;margin:0 auto;display:grid;gap:12px}
+.row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{
+  font:inherit;
+  cursor:pointer;
+  border-radius:9px;
+  padding:8px 13px;
+  border:1px solid #cbd2df;
+  background:#fff;
+  color:var(--ink);
+  font-weight:700;
+}
+button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+button.sub{background:var(--accent-bg);color:var(--accent);border-color:#b9cde4}
+button.danger{background:#fff;color:var(--warn);border-color:#e5b4b0}
+.box{
+  background:#fff;
+  border-radius:14px;
+  padding:14px;
+  display:grid;
+  gap:10px;
+  box-shadow:0 1px 4px rgba(0,0,0,.06);
+}
+.head{
+  background:var(--navy);
+  color:#fff;
+  margin:-14px -14px 2px;
+  padding:11px 14px;
+  border-radius:14px 14px 0 0;
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.head input{
+  flex:1;
+  min-width:0;
+  background:transparent;
+  border:0;
+  border-bottom:1px dashed rgba(255,255,255,.55);
+  color:#fff;
+  font-size:16px;
+  font-weight:700;
+  padding:4px 2px;
+}
+.lbl{font-size:12px;font-weight:700;color:var(--muted)}
+.subtle{font-size:12px;color:var(--muted);line-height:1.5}
+input.in{
+  width:100%;
+  padding:8px 10px;
+  border:1px solid #cfd6e2;
+  border-radius:8px;
+  font:inherit;
+  background:#fff;
+  color:var(--ink);
+}
+.check-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:7px;
+}
+@media(max-width:520px){.check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.chk-item{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:8px 10px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:#fafbfd;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
+  user-select:none;
+}
+.chk-item.checked{
+  background:var(--accent-bg);
+  border-color:#8cb2dc;
+  color:var(--accent);
+}
+.chk-item input{margin:0;accent-color:var(--accent);width:16px;height:16px;flex-shrink:0}
+.tag-row{display:flex;flex-wrap:wrap;gap:6px}
+.hero-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 9px;
+  border-radius:999px;
+  background:#f1f4f8;
+  border:1px solid #dce2ec;
+  font-size:12px;
+  font-weight:700;
+}
+.hero-chip.top{background:#fff8e8;border-color:#e6c884;color:#7a5408}
+.squad-block{display:grid;gap:6px}
+.squad-title{font-size:13px;font-weight:800;color:var(--ink)}
+.squad-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slot-card{
+  background:var(--slot-bg);
+  border-radius:10px;
+  padding:10px 8px;
+  text-align:center;
+  display:grid;
+  gap:3px;
+}
+.slot-lbl{font-size:11px;color:var(--muted);font-weight:700}
+.slot-val{font-size:14px;font-weight:800;color:var(--ink);word-break:break-word}
+.slot-val.empty{color:#8c96a6;font-weight:700}
+.rec-box{
+  border:1px solid var(--line);
+  border-radius:11px;
+  padding:11px;
+  background:#fafbfd;
+  display:grid;
+  gap:6px;
+}
+.rec-title{font-size:14px;font-weight:800;color:var(--ink)}
+.rec-line{font-size:13px;line-height:1.55}
+.warn-box{
+  background:var(--warn-bg);
+  border:1px solid var(--warn-bd);
+  color:var(--warn);
+  border-radius:9px;
+  padding:8px 10px;
+  font-size:12px;
+  font-weight:700;
+}
+.copy-area{
+  width:100%;
+  min-height:180px;
+  padding:10px;
+  border:1px solid #cfd6e2;
+  border-radius:8px;
+  font:inherit;
+  font-size:13px;
+  line-height:1.5;
+  background:#fff;
+  color:var(--ink);
+}
+.msg{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
-<div class="wrap" id="root"><h2 style="margin:0">熊罠英雄 入力表</h2><div class="box">画面を準備中...</div></div>
+<div class="wrap" id="root">
+  <h2 style="margin:0">熊罠 手持ち英雄＆オススメ編成</h2>
+  <div class="box">画面を準備中...</div>
+</div>
 <script>
 (function(){
-  // Google Apps Script のURL（既存の共有先を維持）
-  var GAS="https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var LS_KEY="kuma_hero_plan_db_v4", NONE_VAL="__NONE__";
-  var MAX_SLOTS_PER_TARGET=4, MAX_SLOTS_PER_RIDER=5;
-  var view="edit",cur=0,cardMode="rally",showTextBox=false,showGuide=false,statusMsg="",syncTimer=null,isPulling=false,resetSeed=0;
-  function root(){return document.getElementById("root")}
-  function blankTeam(){return ["","",""]}
-  function makeGroup(){return {leader:"",heroes:blankTeam(),teams:[blankTeam(),blankTeam(),blankTeam(),blankTeam(),blankTeam(),blankTeam()],riders:["","","","",""],planMap:{}}}
-  function makeSheet(i){return {name:"熊罠"+(i+1),groups:[makeGroup()]}}
-  function cloneDef(){return [makeSheet(0),makeSheet(1)]}
-  function esc(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
-  function tr(v){return String(v==null?"":v).trim()}
-  function idx(a,v){for(var i=0;i<a.length;i++)if(a[i]===v)return i;return -1}
-  function arr(n,fn){var a=[];for(var i=0;i<n;i++)a.push(fn(i));return a}
-  function joinNE(a,sep){var o=[];for(var i=0;i<a.length;i++){var v=tr(a[i]);if(v)o.push(v)}return o.join(sep)}
-  function getFirstHeroes(g){var a=[];for(var i=1;i<6;i++){a.push(tr(g.teams[i]&&g.teams[i][0])||"")}return a}  function getRiderPool(g){var a=getFirstHeroes(g),o=[],seen={};for(var i=0;i<a.length;i++){if(a[i]&&!seen[a[i]]){seen[a[i]]=1;o.push(a[i])}}return o}
-  function normalizeGroup(g){var b=makeGroup();if(!g||typeof g!=="object")return b;b.leader=tr(g.leader);if(g.heroes&&typeof g.heroes.length==="number")for(var h=0;h<3;h++)b.heroes[h]=tr(g.heroes[h]);
-    if(g.teams&&typeof g.teams.length==="number"){for(var t=0;t<6;t++){if(g.teams[t]&&typeof g.teams[t].length==="number")for(var j=0;j<3;j++)b.teams[t][j]=tr(g.teams[t][j]);}}
-    // 旧版データの乗り英雄5人を、新しい部隊2〜6の第1英雄へ移行
-    if(g.teams==null&&g.riders&&typeof g.riders.length==="number"){for(var r=0;r<5;r++)b.teams[r+1][0]=tr(g.riders[r]);}
-    b.teams[0]=b.heroes.slice();
-    if(g.planMap&&typeof g.planMap==="object"){for(var k in g.planMap)if(Object.prototype.hasOwnProperty.call(g.planMap,k))b.planMap[String(k)]=g.planMap[k]}
-    return b;
+  var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
+  var LS_KEY = "kuma_hero_rec_db_v1";
+  var OLD_KEY_4 = "kuma_hero_plan_db_v4";
+  var OLD_KEY_3 = "kuma_hero_plan_db_v3";
+
+  var CANDIDATE_HEROES = [
+    "ジェシー",
+    "ジャセル",
+    "ソユン",
+    "ジェロニモ",
+    "レイナ",
+    "ミア",
+    "リオン",
+    "グエン",
+    "フレンダー",
+    "アロンゾ",
+    "セルゲイ",
+    "パトリック"
+  ];
+
+  // 熊罠での優先度スコア（高いほど熊罠向きの遠征/バフ要員）
+  var HERO_PRIORITY = {
+    "レイナ": 100,
+    "ジェロニモ": 95,
+    "ジェシー": 90,
+    "ジャセル": 90,
+    "ソユン": 85,
+    "ミア": 78,
+    "リオン": 74,
+    "グエン": 72,
+    "フレンダー": 60,
+    "アロンゾ": 58,
+    "セルゲイ": 45,
+    "パトリック": 42
+  };
+
+  var view = "check"; // "check" | "cards" | "rec"
+  var cur = 0;
+  var showTextBox = false;
+  var statusMsg = "";
+  var syncTimer = null;
+  var isPulling = false;
+  var customHeroDraft = {};
+
+  function rootEl(){ return document.getElementById("root"); }
+  function esc(v){
+    return String(v == null ? "" : v)
+      .replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;")
+      .replace(/'/g,"&#39;");
   }
-  function normalizeSheets(list){if(!list||typeof list.length!=="number"||!list.length)return null;var out=[];for(var i=0;i<list.length;i++){var s=list[i];if(!s||typeof s!=="object")continue;var gs=[];if(s.groups&&s.groups.length){for(var j=0;j<s.groups.length;j++)gs.push(normalizeGroup(s.groups[j]))}else gs.push(makeGroup());out.push({name:tr(s.name)||"熊罠"+(i+1),groups:gs})}return out.length?out:null}
-  function loadLocal(){try{var raw=localStorage.getItem(LS_KEY);if(raw)return normalizeSheets(JSON.parse(raw));}catch(e){}try{var old=localStorage.getItem("kuma_hero_plan_db_v3");if(old)return normalizeSheets(JSON.parse(old))}catch(e){}return null}
-  var db=loadLocal()||cloneDef();
-  function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(db))}catch(e){}}
-  function setStatus(s){statusMsg=s;var el=document.getElementById("statusBox");if(el)el.textContent=s}
-  function hasData(list){if(!list)return false;for(var i=0;i<list.length;i++)for(var j=0;j<list[i].groups.length;j++){var g=list[i].groups[j];if(g.leader)return true;for(var t=0;t<6;t++)for(var h=0;h<3;h++)if(tr(g.teams[t][h]))return true;for(var k in g.planMap)if(g.planMap[k]&&g.planMap[k]!==NONE_VAL)return true}return false}
-  function push(){saveLocal();if(!GAS||typeof fetch==="undefined"||isPulling){setStatus("端末内に保存");return}setStatus("共有保存を送信中...");fetch(GAS,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({data:db})}).then(function(){setStatus("共有保存を送信しました（反映確認は再取得）")},function(){setStatus("共有保存に失敗。端末内には保存済み")})}
-  function save(sync,redraw){saveLocal();if(redraw)draw();if(syncTimer)clearTimeout(syncTimer);if(sync&&GAS)syncTimer=setTimeout(push,350)}
-  function extract(j){if(!j)return null;if(typeof j==="string"){try{j=JSON.parse(j)}catch(e){return null}}if(typeof j.length==="number")return normalizeSheets(j);if(j.data!==undefined){if(typeof j.data==="string"){try{return normalizeSheets(JSON.parse(j.data))}catch(e){}}var d=normalizeSheets(j.data);if(d)return d;if(j.data&&j.data.data!==undefined)return normalizeSheets(j.data.data)}return null}
-  function pull(silent){if(!GAS||typeof fetch==="undefined"){if(!silent)setStatus("通信非対応");return}if(!silent)setStatus("共有データ取得中...");isPulling=true;var done=false;var timer=setTimeout(function(){if(!done){done=true;isPulling=false;if(!silent)setStatus("取得タイムアウト（現在の表示を維持）")}},8000);fetch(GAS+"?t="+Date.now()).then(function(r){if(!r.ok)throw Error("HTTP");return r.text()}).then(function(txt){if(done)return;done=true;clearTimeout(timer);isPulling=false;var list=extract(txt);if(list&&hasData(list)){db=list;saveLocal();if(cur>=db.length)cur=0;draw();setStatus(silent?"":"共有データを反映しました")}else if(!silent)setStatus("共有データが空、または形式が違います")}).catch(function(){if(done)return;done=true;clearTimeout(timer);isPulling=false;if(!silent)setStatus("取得失敗（現在の表示を維持）")})}
-  function ensurePlan(sh,force){var gs=sh.groups,n=gs.length;if(!n)return;var pools=[],ru=arr(n,function(){return {}}),tu=arr(n,function(){return {}}),ra=arr(n,function(){return 0}),ta=arr(n,function(){return 0});for(var i=0;i<n;i++){if(!gs[i].planMap||force)gs[i].planMap={};pools.push(getRiderPool(gs[i]))}
-    for(var m=0;m<n;m++)for(var t=0;t<n;t++)if(m!==t){var v=gs[m].planMap[String(t)];if(v&&v!==NONE_VAL){ru[m][v]=1;tu[t][v]=1;ra[m]++;ta[t]++}}
-    var order=[];for(var x=0;x<n;x++)order.push((x+resetSeed)%n);order.sort(function(a,b){return ta[a]-ta[b]});
-    for(var oi=0;oi<order.length;oi++){var tgt=order[oi];for(var rs=0;rs<n;rs++){var rdr=(rs+tgt+resetSeed)%n;if(rdr===tgt)continue;var key=String(tgt);if(gs[rdr].planMap[key]!==undefined)continue;var chosen=NONE_VAL;if(ra[rdr]<MAX_SLOTS_PER_RIDER&&ta[tgt]<MAX_SLOTS_PER_TARGET){var p=pools[rdr];for(var c=0;c<p.length;c++){var cand=p[(c+rs+tgt+resetSeed)%p.length];if(!ru[rdr][cand]&&!tu[tgt][cand]){chosen=cand;break}}}gs[rdr].planMap[key]=chosen;if(chosen!==NONE_VAL){ru[rdr][chosen]=1;tu[tgt][chosen]=1;ra[rdr]++;ta[tgt]++}}}}  function calc(sh){ensurePlan(sh,false);var gs=sh.groups,n=gs.length,names=[],pools=[];for(var i=0;i<n;i++){names.push(tr(gs[i].leader)||"集結主"+(i+1));pools.push(getRiderPool(gs[i]))}var rc=arr(n,function(){return {}}),tc=arr(n,function(){return {}});for(var m=0;m<n;m++)for(var t=0;t<n;t++)if(m!==t){var h=gs[m].planMap[String(t)];if(h&&h!==NONE_VAL){rc[m][h]=(rc[m][h]||0)+1;tc[t][h]=(tc[t][h]||0)+1}}var byT=arr(n,function(){return []}),byR=arr(n,function(){return []});for(var m2=0;m2<n;m2++)for(var t2=0;t2<n;t2++)if(m2!==t2){var v=gs[m2].planMap[String(t2)];if(v===undefined)v=NONE_VAL;var none=v===NONE_VAL||!tr(v),clean=none?NONE_VAL:v,dup=!none&&(rc[m2][clean]>1||tc[t2][clean]>1),obj={m:m2,t:t2,who:names[m2],hero:none?"無し":clean,rawHero:clean,isNone:none,dup:dup,pool:pools[m2]};if(byT[t2].length<MAX_SLOTS_PER_TARGET)byT[t2].push(obj);byR[m2].push({m:m2,t:t2,who:names[t2],hero:obj.hero,rawHero:clean,isNone:none,dup:dup,pool:pools[m2]})}return {names:names,byT:byT,byR:byR}}
-  function makeText(){var sh=db[cur]||db[0],p=calc(sh),lines=["["+sh.name+"]"];for(var i=0;i<p.names.length;i++){lines.push("乗り手:"+p.names[i]);for(var j=0;j<p.byR[i].length;j++){var x=p.byR[i][j];lines.push("  ↳乗り先:"+x.who+" : "+x.hero+(x.dup?" (被り)":""))}}return lines.join("\n")}
-  function renderSelect(m,t,val,pool){var opts=['<option value="'+NONE_VAL+'"'+(val===NONE_VAL?" selected":"")+'>無し</option>'],a=pool.slice();if(val&&val!==NONE_VAL&&idx(a,val)<0)a.unshift(val);for(var i=0;i<a.length;i++)opts.push('<option value="'+esc(a[i])+'"'+(a[i]===val?" selected":"")+'>'+esc(a[i])+'</option>');return '<select class="sel" data-m="'+m+'" data-t="'+t+'" onchange="window.__onSelectChange(this)">'+opts.join("")+'</select>'}
-  function guide(){if(!showGuide)return "";return '<div class="guide-box"><div class="guide-top"><b>🐻 熊罠集結の乗り英雄</b><button onclick="window.__toggleGuide()">閉じる</button></div><div class="guide-sec"><b>第1遠征スキル Lv5 の効果</b><div>・ジェシー：与ダメ25% UP</div><div>・ジャセル：与ダメ25% UP</div><div>・ソユン：攻撃力25% UP</div><div>・レイナ：与ダメ30% UP</div></div><div class="guide-sec"><b>上記がいない場合</b><div>・ミア：50%確率で50%ダメUP</div><div>・リオン：40%確率で50%ダメUP</div><div>・グエン：敵の被ダメ25% UP</div><div class="guide-warn">グエンは集結主と被っていないこと</div></div><div class="guide-sec"><b>次点</b><div>・フレンダー / アロンゾ等</div><div class="guide-warn">右上スキルが攻撃UP・ダメUP系の英雄のみ使用</div></div></div>'}
-  function draw(){var el=root();if(!el)return;if(!db.length)db=cloneDef();if(cur>=db.length)cur=0;var sh=db[cur],h='<h2 style="margin:0">熊罠英雄 入力表</h2><div class="row-tabs"><button class="'+(view==="edit"?"on":"")+'" onclick="window.__setView(\'edit\')">入力</button><button class="'+(view==="list"?"on":"")+'" onclick="window.__setView(\'list\')">個人カード一覧</button><button class="'+(view==="plan"?"on":"")+'" onclick="window.__setView(\'plan\')">編成</button><button onclick="window.__textBtn()">テキスト化</button><button onclick="window.__pull()">最新を取得</button><button class="guide-btn '+(showGuide?"on":"")+'" onclick="window.__toggleGuide()">乗り英雄早見表</button><span class="msg" id="statusBox">'+esc(statusMsg)+'</span></div>'+guide();
-    if(showTextBox)h+='<div class="box"><b>テキスト出力</b><textarea class="copy-area" id="plainTextBox" readonly></textarea></div>';
-    if(view==="edit"){
-      h+='<div class="row-tabs">';for(var si=0;si<db.length;si++)h+='<button class="'+(si===cur?"on":"")+'" onclick="window.__setSheet('+si+')">'+esc(db[si].name)+'</button>';h+='<button onclick="window.__addSheet()">+ 熊罠追加</button></div><div class="box"><span class="lbl">熊罠名</span><div class="row-tabs"><input class="in" value="'+esc(sh.name)+'" onchange="window.__renameSheet(this.value)">'+(db.length>1?'<button onclick="window.__delSheet()">削除</button>':'')+'</div></div>';
-      for(var gi=0;gi<sh.groups.length;gi++){var g=sh.groups[gi];h+='<div class="box"><div class="head"><b>プレイヤー / 集結主</b><input value="'+esc(g.leader)+'" placeholder="名前" onchange="window.__leader('+gi+',this.value)">'+(sh.groups.length>1?'<button onclick="window.__delGroup('+gi+')">削除</button>':'')+'</div><div class="subtle">この人が所持している6部隊・18英雄を入力</div>';
-        for(var ti=0;ti<6;ti++){h+='<div class="team"><div class="team-title">'+(ti===0?'部隊1（集結部隊）':'部隊'+(ti+1)+'（乗り部隊）')+'</div><div class="hero-grid">';for(var hi=0;hi<3;hi++){h+='<input class="in" placeholder="英雄'+(hi+1)+'" value="'+esc(g.teams[ti][hi])+'" onchange="window.__teamHero('+gi+','+ti+','+hi+',this.value)">'}h+='</div></div>'}h+='</div>'}
-      h+='<button onclick="window.__addGroup()">+ プレイヤー / 集結主を追加</button>';
-    }else if(view==="list"){      h+='<div class="row-tabs"><button class="'+(cardMode==="rally"?"on":"")+'" onclick="window.__cardMode(\'rally\')">集結英雄3人</button><button class="'+(cardMode==="first"?"on":"")+'" onclick="window.__cardMode(\'first\')">乗り英雄5人</button></div><div class="subtle">各カードは、その人が乗り手として所持している部隊を表示します。</div>';
-      for(var si2=0;si2<db.length;si2++){var s=db[si2];h+='<h3 style="margin:5px 0 0">'+esc(s.name)+'</h3>';for(var gj=0;gj<s.groups.length;gj++){var q=s.groups[gj];h+='<div class="box"><div><b>名前：</b>'+esc(tr(q.leader)||"未入力")+'</div>';if(cardMode==="rally"){h+='<div class="lbl">集結英雄（部隊1）</div><div class="card-hero">'+esc(joinNE(q.teams[0]," / ")||"未入力")+'</div>'}else{h+='<div class="lbl">乗り英雄（部隊2〜6の第1英雄）</div>';for(var f=1;f<6;f++)h+='<div class="card-item"><b>部隊'+(f+1)+'</b><span>'+esc(tr(q.teams[f][0])||"未入力")+'</span></div>'}h+='</div>'}}
-    }else{
-      var p=calc(sh);h+='<div class="row-tabs">';for(var sk=0;sk<db.length;sk++)h+='<button class="'+(sk===cur?"on":"")+'" onclick="window.__setSheet('+sk+')">'+esc(db[sk].name)+'</button>';h+='<button onclick="window.__resetAuto()">自動編成し直す</button></div><h3 style="margin:0">'+esc(sh.name)+' - 乗り先</h3>';
-      for(var t=0;t<p.names.length;t++){h+='<div class="box"><b>乗り先：'+esc(p.names[t])+'</b>';var a=p.byT[t];if(!a.length)h+='<div class="card-item">-</div>';for(var z=0;z<a.length;z++){var x=a[z];h+='<div class="card-item'+(x.dup?' dup':x.isNone?' none-item':'')+'"><div>乗り手：<b>'+esc(x.who)+'</b>'+(x.dup?'<span class="warn-txt">（被り）</span>':'')+'</div>'+renderSelect(x.m,x.t,x.rawHero,x.pool)+'</div>'}h+='</div>'}
-      h+='<h3 style="margin:6px 0 0">'+esc(sh.name)+' - 乗り手</h3>';for(var r=0;r<p.names.length;r++){h+='<div class="box"><b>乗り手：'+esc(p.names[r])+'</b>';var b=p.byR[r];if(!b.length)h+='<div class="card-item">-</div>';for(var z2=0;z2<b.length;z2++){var y=b[z2];h+='<div class="card-item'+(y.dup?' dup':y.isNone?' none-item':'')+'"><div>乗り先：<b>'+esc(y.who)+'</b>'+(y.dup?'<span class="warn-txt">（被り）</span>':'')+'</div>'+renderSelect(y.m,y.t,y.rawHero,y.pool)+'</div>'}h+='</div>'}
+  function tr(v){ return String(v == null ? "" : v).trim(); }
+  function idxOf(a, v){
+    for (var i = 0; i < a.length; i++) if (a[i] === v) return i;
+    return -1;
+  }
+  function blankSquad(){ return ["", "", ""]; }
+  function makeMember(name){
+    return {
+      leader: tr(name || ""),
+      owned: [],
+      squads: [
+        blankSquad(), blankSquad(), blankSquad(),
+        blankSquad(), blankSquad(), blankSquad()
+      ]
+    };
+  }
+  function makeSheet(i){
+    return { name: "熊罠" + (i + 1), members: [makeMember("")] };
+  }
+  function cloneDef(){
+    return [makeSheet(0), makeSheet(1)];
+  }
+
+  function uniqueHeroes(list){
+    var out = [], seen = {};
+    if (!list || typeof list.length !== "number") return out;
+    for (var i = 0; i < list.length; i++) {
+      var h = tr(list[i]);
+      if (h && !seen[h]) {
+        seen[h] = 1;
+        out.push(h);
+      }
     }
-    el.innerHTML=h;if(showTextBox){var ta=document.getElementById("plainTextBox");if(ta)ta.value=makeText()}
+    return out;
   }
-  window.__setView=function(v){view=v;statusMsg="";draw()};window.__setSheet=function(i){cur=i;draw()};window.__cardMode=function(v){cardMode=v;draw()};
-  window.__addSheet=function(){db.push(makeSheet(db.length));cur=db.length-1;save(true,true)};window.__delSheet=function(){if(db.length>1){db.splice(cur,1);cur=0;save(true,true)}};
-  window.__addGroup=function(){db[cur].groups.push(makeGroup());save(true,true)};window.__delGroup=function(i){if(db[cur].groups.length>1){db[cur].groups.splice(i,1);save(true,true)}};
-  window.__renameSheet=function(v){db[cur].name=v;save(true,true)};window.__leader=function(i,v){db[cur].groups[i].leader=v;save(true,false)};
-  window.__teamHero=function(gi,ti,hi,v){var g=db[cur].groups[gi];g.teams[ti][hi]=v;if(ti===0)g.heroes=g.teams[0].slice();for(var k=0;k<db[cur].groups.length;k++)db[cur].groups[k].planMap={};save(true,false)};
-  window.__onSelectChange=function(el){var m=+el.getAttribute("data-m"),t=+el.getAttribute("data-t");if(!db[cur]||!db[cur].groups[m])return;db[cur].groups[m].planMap[String(t)]=el.value;save(true,true)};
-  window.__resetAuto=function(){resetSeed=(resetSeed+1)%100;ensurePlan(db[cur],true);save(true,true)};window.__toggleGuide=function(){showGuide=!showGuide;draw()};
-  window.__textBtn=function(){showTextBox=!showTextBox;draw();if(showTextBox){var ta=document.getElementById("plainTextBox"),txt=makeText();if(ta){ta.value=txt;try{ta.focus();ta.select()}catch(e){}}try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){setStatus("コピーしました")},function(){setStatus("テキスト欄からコピーしてください")})}catch(e){}}};window.__pull=function(){pull(false)};
-  try{draw();if(!hasData(db))pull(true)}catch(e){root().innerHTML='<div class="box">エラー：'+esc(e.message||e)+'</div>'}
+
+  function normalizeMember(raw){
+    var m = makeMember("");
+    if (!raw || typeof raw !== "object") return m;
+    m.leader = tr(raw.leader);
+    var collected = [];
+    if (raw.owned && typeof raw.owned.length === "number") {
+      for (var i = 0; i < raw.owned.length; i++) {
+        var h = tr(raw.owned[i]);
+        if (h) collected.push(h);
+      }
+    }
+    if (raw.squads && typeof raw.squads.length === "number") {
+      for (var s = 0; s < 6; s++) {
+        if (!raw.squads[s] || typeof raw.squads[s].length !== "number") continue;
+        for (var j = 0; j < 3; j++) {
+          var sh = tr(raw.squads[s][j]);
+          m.squads[s][j] = sh;
+          if (sh) collected.push(sh);
+        }
+      }
+    } else {
+      // 旧データ形式（heroes / teams / riders）からの移行
+      if (raw.heroes && typeof raw.heroes.length === "number") {
+        for (var h0 = 0; h0 < 3; h0++) {
+          var v0 = tr(raw.heroes[h0]);
+          if (v0) collected.push(v0);
+        }
+      }
+      if (raw.teams && typeof raw.teams.length === "number") {
+        for (var t = 0; t < 6; t++) {
+          if (!raw.teams[t] || typeof raw.teams[t].length !== "number") continue;
+          for (var k = 0; k < 3; k++) {
+            var vt = tr(raw.teams[t][k]);
+            if (vt) collected.push(vt);
+          }
+        }
+      }
+      if (raw.riders && typeof raw.riders.length === "number") {
+        for (var r = 0; r < raw.riders.length; r++) {
+          var vr = tr(raw.riders[r]);
+          if (vr) collected.push(vr);
+        }
+      }
+    }
+    m.owned = uniqueHeroes(collected);
+    syncSquadsFromOwned(m, false);
+    return m;
+  }
+
+  function heroScore(name){
+    if (HERO_PRIORITY[name] !== undefined) return HERO_PRIORITY[name];
+    return 50;
+  }
+
+  // 手持ち英雄一覧から、部隊1〜6（各3枠）のオススメ配置を自動生成
+  function syncSquadsFromOwned(member, overwriteAll){
+    var owned = uniqueHeroes(member.owned);
+    member.owned = owned;
+    var sorted = owned.slice().sort(function(a, b){
+      var diff = heroScore(b) - heroScore(a);
+      if (diff !== 0) return diff;
+      return idxOf(CANDIDATE_HEROES, a) - idxOf(CANDIDATE_HEROES, b);
+    });
+
+    if (overwriteAll) {
+      for (var s = 0; s < 6; s++) member.squads[s] = blankSquad();
+    }
+
+    // 部隊1は主力バフ英雄上位3名を優先
+    var used = {};
+    for (var i = 0; i < 3; i++) {
+      if (overwriteAll || !tr(member.squads[0][i])) {
+        var pick = "";
+        for (var p = 0; p < sorted.length; p++) {
+          if (!used[sorted[p]]) {
+            pick = sorted[p];
+            used[pick] = 1;
+            break;
+          }
+        }
+        member.squads[0][i] = pick;
+      } else {
+        used[tr(member.squads[0][i])] = 1;
+      }
+    }
+
+    // 部隊2〜6は第1枠に未配置の優先英雄を回し、2〜3枠目にも手持ち英雄を配置
+    var idxCursor = 0;
+    for (var sq = 1; sq < 6; sq++) {
+      for (var sl = 0; sl < 3; sl++) {
+        if (!overwriteAll && tr(member.squads[sq][sl])) continue;
+        var chosen = "";
+        if (sl === 0) {
+          for (var c0 = 0; c0 < sorted.length; c0++) {
+            var cand0 = sorted[(idxCursor + c0) % sorted.length];
+            if (!used[cand0]) {
+              chosen = cand0;
+              used[cand0] = 1;
+              idxCursor = (idxCursor + c0 + 1) % Math.max(1, sorted.length);
+              break;
+            }
+          }
+        }
+        if (!chosen && sorted.length > 0) {
+          chosen = sorted[idxCursor % sorted.length];
+          idxCursor = (idxCursor + 1) % sorted.length;
+        }
+        member.squads[sq][sl] = chosen;
+      }
+    }
+  }
+
+  function normalizeSheets(rawList){
+    if (!rawList || typeof rawList.length !== "number" || !rawList.length) return null;
+    var out = [];
+    for (var i = 0; i < rawList.length; i++) {
+      var s = rawList[i];
+      if (!s || typeof s !== "object") continue;
+      var listM = s.members || s.groups;
+      var ms = [];
+      if (listM && typeof listM.length === "number" && listM.length > 0) {
+        for (var j = 0; j < listM.length; j++) ms.push(normalizeMember(listM[j]));
+      } else {
+        ms.push(makeMember(""));
+      }
+      out.push({
+        name: tr(s.name) || ("熊罠" + (i + 1)),
+        members: ms
+      });
+    }
+    return out.length ? out : null;
+  }
+
+  function loadLocal(){
+    var keys = [LS_KEY, OLD_KEY_4, OLD_KEY_3];
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var raw = localStorage.getItem(keys[i]);
+        if (raw) {
+          var parsed = normalizeSheets(JSON.parse(raw));
+          if (parsed) return parsed;
+        }
+      } catch(e){}
+    }
+    return null;
+  }
+
+  var db = loadLocal() || cloneDef();
+
+  function saveLocal(){
+    try { localStorage.setItem(LS_KEY, JSON.stringify(db)); } catch(e){}
+  }
+  function setStatus(msg){
+    statusMsg = msg;
+    var el = document.getElementById("statusBox");
+    if (el) el.textContent = msg;
+  }
+  function hasData(sheets){
+    if (!sheets) return false;
+    for (var i = 0; i < sheets.length; i++) {
+      for (var j = 0; j < sheets[i].members.length; j++) {
+        var m = sheets[i].members[j];
+        if (tr(m.leader)) return true;
+        if (m.owned && m.owned.length > 0) return true;
+      }
+    }
+    return false;
+  }
+  function pushToGas(){
+    saveLocal();
+    if (!GAS || typeof fetch === "undefined" || isPulling) {
+      setStatus("端末内に保存しました");
+      return;
+    }
+    setStatus("共有保存を送信中...");
+    fetch(GAS, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ data: db })
+    }).then(function(){
+      setStatus("共有保存を送信しました");
+    }, function(){
+      setStatus("共有保存に失敗（端末内には保存済み）");
+    });
+  }
+  function save(sync, redraw){
+    saveLocal();
+    if (redraw) draw();
+    if (syncTimer) clearTimeout(syncTimer);
+    if (sync && GAS) syncTimer = setTimeout(pushToGas, 350);
+  }
+  function extractSheets(j){
+    if (!j) return null;
+    if (typeof j === "string") {
+      try { j = JSON.parse(j); } catch(e){ return null; }
+    }
+    if (typeof j.length === "number") return normalizeSheets(j);
+    if (j.data !== undefined) {
+      if (typeof j.data === "string") {
+        try { return normalizeSheets(JSON.parse(j.data)); } catch(e){}
+      }
+      var d = normalizeSheets(j.data);
+      if (d) return d;
+      if (j.data && j.data.data !== undefined) return normalizeSheets(j.data.data);
+    }
+    return null;
+  }
+  function pull(silent){
+    if (!GAS || typeof fetch === "undefined") {
+      if (!silent) setStatus("通信非対応");
+      return;
+    }
+    if (!silent) setStatus("共有データ取得中...");
+    isPulling = true;
+    var done = false;
+    var timer = setTimeout(function(){
+      if (!done) {
+        done = true;
+        isPulling = false;
+        if (!silent) setStatus("取得タイムアウト（現在の表示を維持）");
+      }
+    }, 8000);
+    fetch(GAS + "?t=" + Date.now())
+      .then(function(r){ if (!r.ok) throw Error("HTTP"); return r.text(); })
+      .then(function(txt){
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        isPulling = false;
+        var list = extractSheets(txt);
+        if (list && hasData(list)) {
+          db = list;
+          saveLocal();
+          if (cur >= db.length) cur = 0;
+          draw();
+          setStatus(silent ? "" : "共有データを反映しました");
+        } else if (!silent) {
+          setStatus("共有データが空か形式が異なります");
+        }
+      }).catch(function(){
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        isPulling = false;
+        if (!silent) setStatus("取得失敗（現在の表示を維持）");
+      });
+  }
+
+  function getAllHeroChoices(member){
+    var list = CANDIDATE_HEROES.slice();
+    for (var i = 0; i < member.owned.length; i++) {
+      if (idxOf(list, member.owned[i]) < 0) list.push(member.owned[i]);
+    }
+    return list;
+  }
+
+  function buildRecommendation(member){
+    var owned = uniqueHeroes(member.owned);
+    var sorted = owned.slice().sort(function(a, b){
+      return heroScore(b) - heroScore(a);
+    });
+    var main3 = sorted.slice(0, 3);
+    var sub3 = sorted.slice(3, 6);
+    var hasNguyen = idxOf(owned, "グエン") >= 0;
+    var hasBuffTop = false;
+    for (var i = 0; i < owned.length; i++) {
+      if (heroScore(owned[i]) >= 70) { hasBuffTop = true; break; }
+    }
+    return {
+      owned: owned,
+      main3: main3,
+      sub3: sub3,
+      hasNguyen: hasNguyen,
+      hasBuffTop: hasBuffTop
+    };
+  }
+
+  function makeText(){
+    var sh = db[cur] || db[0];
+    var lines = ["[" + sh.name + " 手持ち英雄・熊罠オススメ編成]"];
+    for (var i = 0; i < sh.members.length; i++) {
+      var m = sh.members[i];
+      var rec = buildRecommendation(m);
+      var mName = tr(m.leader) || ("メンバー" + (i + 1));
+      lines.push("■ " + mName);
+      lines.push("  手持ち: " + (rec.owned.length ? rec.owned.join(" / ") : "未登録"));
+      lines.push("  オススメ主力3: " + (rec.main3.length ? rec.main3.join(" / ") : "未登録"));
+      if (rec.sub3.length) {
+        lines.push("  次点候補: " + rec.sub3.join(" / "));
+      }
+    }
+    return lines.join("\n");
+  }
+
+  function renderCheckTab(sh){
+    var h = "";
+    for (var mi = 0; mi < sh.members.length; mi++) {
+      var mem = sh.members[mi];
+      var choices = getAllHeroChoices(mem);
+      var draftVal = customHeroDraft[mi] || "";
+      h += '<div class="box">';
+      h += '<div class="head">';
+      h += '<b>メンバー</b>';
+      h += '<input value="' + esc(mem.leader) + '" placeholder="名前（例：くまぐる）" onchange="window.__renameMember(' + mi + ',this.value)">';
+      if (sh.members.length > 1) {
+        h += '<button type="button" class="danger" onclick="window.__delMember(' + mi + ')">削除</button>';
+      }
+      h += '</div>';
+
+      h += '<div class="lbl">手持ち英雄をチェック（' + mem.owned.length + '人選択中）</div>';
+      h += '<div class="check-grid">';
+      for (var ci = 0; ci < choices.length; ci++) {
+        var heroName = choices[ci];
+        var checked = idxOf(mem.owned, heroName) >= 0;
+        var sc = heroScore(heroName);
+        var badge = sc >= 85 ? " ★" : (sc >= 70 ? " ◎" : "");
+        h += '<label class="chk-item ' + (checked ? "checked" : "") + '">';
+        h += '<input type="checkbox" ' + (checked ? "checked" : "") + ' onchange="window.__toggleHero(' + mi + ',\'' + esc(heroName) + '\',this.checked)">';
+        h += '<span>' + esc(heroName + badge) + '</span>';
+        h += '</label>';
+      }
+      h += '</div>';
+
+      h += '<div style="display:flex;gap:8px;align-items:center">';
+      h += '<input class="in" placeholder="一覧にない英雄名を追加" value="' + esc(draftVal) + '" oninput="window.__draftCustom(' + mi + ',this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.__addCustomHero(' + mi + ')}">';
+      h += '<button type="button" class="sub" onclick="window.__addCustomHero(' + mi + ')">追加</button>';
+      h += '</div>';
+
+      h += '<div class="subtle">★：与ダメ/攻撃UP主力 ／ ◎：確率ダメUP・被ダメUP枠</div>';
+      h += '</div>';
+    }
+    h += '<button type="button" onclick="window.__addMember()">+ メンバーを追加</button>';
+    return h;
+  }
+
+  function renderCardsTab(sh){
+    var h = '<div class="subtle">スクショと同じ6部隊（各3枠）レイアウトです。チェックした英雄から自動配置されます。</div>';
+    for (var mi = 0; mi < sh.members.length; mi++) {
+      var mem = sh.members[mi];
+      syncSquadsFromOwned(mem, false);
+      var mName = tr(mem.leader) || ("メンバー" + (mi + 1));
+      h += '<div class="box">';
+      h += '<div style="font-size:16px;font-weight:800">' + esc(mName) + '</div>';
+      for (var s = 0; s < 6; s++) {
+        h += '<div class="squad-block">';
+        h += '<div class="squad-title">部隊' + (s + 1) + '</div>';
+        h += '<div class="squad-grid">';
+        for (var sl = 0; sl < 3; sl++) {
+          var val = tr(mem.squads[s][sl]);
+          h += '<div class="slot-card">';
+          h += '<div class="slot-lbl">英雄' + (sl + 1) + '</div>';
+          h += '<div class="slot-val ' + (val ? "" : "empty") + '">' + esc(val || "未設定") + '</div>';
+          h += '</div>';
+        }
+        h += '</div>';
+        h += '</div>';
+      }
+      h += '</div>';
+    }
+    return h;
+  }
+
+  function renderRecTab(sh){
+    var h = '<div class="subtle">手持ち英雄をもとに、熊罠で使いやすい主力3名と次点候補を提案します。</div>';
+    for (var mi = 0; mi < sh.members.length; mi++) {
+      var mem = sh.members[mi];
+      var rec = buildRecommendation(mem);
+      var mName = tr(mem.leader) || ("メンバー" + (mi + 1));
+      h += '<div class="box">';
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">';
+      h += '<b style="font-size:15px">' + esc(mName) + '</b>';
+      h += '<button type="button" class="sub" onclick="window.__applyRecToSquads(' + mi + ')">このオススメで部隊1〜6を更新</button>';
+      h += '</div>';
+
+      if (!rec.owned.length) {
+        h += '<div class="warn-box">手持ち英雄が未チェックです。「英雄チェック」タブから選択してください。</div>';
+        h += '</div>';
+        continue;
+      }
+
+      h += '<div class="rec-box">';
+      h += '<div class="rec-title">オススメ主力3人（集結・先頭向け）</div>';
+      h += '<div class="tag-row">';
+      for (var i = 0; i < rec.main3.length; i++) {
+        h += '<span class="hero-chip top">' + (i + 1) + '. ' + esc(rec.main3[i]) + '</span>';
+      }
+      h += '</div>';
+      if (rec.sub3.length) {
+        h += '<div class="rec-line"><b>次点・乗り枠候補：</b>' + esc(rec.sub3.join(" / ")) + '</div>';
+      }
+      h += '</div>';
+
+      if (!rec.hasBuffTop) {
+        h += '<div class="warn-box">与ダメUP・攻撃UP系の主力英雄が未選択です。ジェシー／ジャセル／ソユン／レイナ／ジェロニモ等の所持を確認してみてください。</div>';
+      }
+      if (rec.hasNguyen) {
+        h += '<div class="subtle">※ グエンを含める場合は、集結主と役割が被らないか確認してください。</div>';
+      }
+      h += '</div>';
+    }
+    return h;
+  }
+
+  function draw(){
+    var el = rootEl();
+    if (!el) return;
+    if (!db.length) db = cloneDef();
+    if (cur >= db.length) cur = 0;
+    var sh = db[cur];
+
+    var h = '<h2 style="margin:0">熊罠 手持ち英雄＆オススメ編成</h2>';
+    h += '<div class="row-tabs">';
+    h += '<button type="button" class="' + (view === "check" ? "on" : "") + '" onclick="window.__setView(\'check\')">英雄チェック</button>';
+    h += '<button type="button" class="' + (view === "cards" ? "on" : "") + '" onclick="window.__setView(\'cards\')">個人カード（6部隊）</button>';
+    h += '<button type="button" class="' + (view === "rec" ? "on" : "") + '" onclick="window.__setView(\'rec\')">熊罠オススメ編成</button>';
+    h += '<button type="button" onclick="window.__textBtn()">テキスト化</button>';
+    h += '<button type="button" onclick="window.__pull()">最新を取得</button>';
+    h += '<span class="msg" id="statusBox">' + esc(statusMsg) + '</span>';
+    h += '</div>';
+
+    h += '<div class="row-tabs">';
+    for (var si = 0; si < db.length; si++) {
+      h += '<button type="button" class="' + (si === cur ? "on" : "") + '" onclick="window.__setSheet(' + si + ')">' + esc(db[si].name) + '</button>';
+    }
+    h += '<button type="button" onclick="window.__addSheet()">+ 熊罠追加</button>';
+    if (db.length > 1) {
+      h += '<button type="button" class="danger" onclick="window.__delSheet()">シート削除</button>';
+    }
+    h += '</div>';
+
+    if (showTextBox) {
+      h += '<div class="box"><b>テキスト出力</b><textarea class="copy-area" id="plainTextBox" readonly></textarea></div>';
+    }
+
+    if (view === "check") {
+      h += renderCheckTab(sh);
+    } else if (view === "cards") {
+      h += renderCardsTab(sh);
+    } else {
+      h += renderRecTab(sh);
+    }
+
+    el.innerHTML = h;
+    if (showTextBox) {
+      var ta = document.getElementById("plainTextBox");
+      if (ta) ta.value = makeText();
+    }
+  }
+
+  window.__setView = function(v){ view = v; statusMsg = ""; draw(); };
+  window.__setSheet = function(i){ cur = i; customHeroDraft = {}; draw(); };
+  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
+  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
+  window.__addMember = function(){ db[cur].members.push(makeMember("")); save(true, true); };
+  window.__delMember = function(mi){
+    if (db[cur].members.length > 1) {
+      db[cur].members.splice(mi, 1);
+      save(true, true);
+    }
+  };
+  window.__renameMember = function(mi, v){ db[cur].members[mi].leader = tr(v); save(true, false); };
+  window.__toggleHero = function(mi, heroName, isChecked){
+    var mem = db[cur].members[mi];
+    var list = uniqueHeroes(mem.owned);
+    var pos = idxOf(list, heroName);
+    if (isChecked && pos < 0) list.push(heroName);
+    if (!isChecked && pos >= 0) list.splice(pos, 1);
+    mem.owned = list;
+    syncSquadsFromOwned(mem, true);
+    save(true, true);
+  };
+  window.__draftCustom = function(mi, v){ customHeroDraft[mi] = v; };
+  window.__addCustomHero = function(mi){
+    var name = tr(customHeroDraft[mi] || "");
+    if (!name) return;
+    var mem = db[cur].members[mi];
+    var list = uniqueHeroes(mem.owned);
+    if (idxOf(list, name) < 0) list.push(name);
+    mem.owned = list;
+    customHeroDraft[mi] = "";
+    syncSquadsFromOwned(mem, true);
+    save(true, true);
+  };
+  window.__applyRecToSquads = function(mi){
+    syncSquadsFromOwned(db[cur].members[mi], true);
+    setStatus("部隊1〜6をオススメ編成に更新しました");
+    save(true, true);
+  };
+  window.__textBtn = function(){
+    showTextBox = !showTextBox;
+    draw();
+    if (showTextBox) {
+      var ta = document.getElementById("plainTextBox");
+      var txt = makeText();
+      if (ta) {
+        ta.value = txt;
+        try { ta.focus(); ta.select(); } catch(e){}
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function(){
+            setStatus("コピーしました");
+          }, function(){
+            setStatus("テキスト欄からコピーしてください");
+          });
+        }
+      } catch(e){}
+    }
+  };
+  window.__pull = function(){ pull(false); };
+
+  try {
+    draw();
+    if (!hasData(db)) pull(true);
+  } catch(e) {
+    rootEl().innerHTML = '<div class="box">エラー：' + esc(e.message || e) + '</div>';
+  }
 })();
 </script>
 </body>
