@@ -24,7 +24,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 .warn-txt{font-size:12px;color:#b4433a;font-weight:700}
 .none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
 .msg{font-size:12px;color:#5c6678}
-.copy-area{width:100%;min-height:150px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fbfcfe;box-sizing:border-box}
+.copy-area{width:100%;min-height:160px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fbfcfe;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -32,7 +32,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v20";
+  var SK = "kumawana_v21";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -42,11 +42,21 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   var syncTimer = null;
   var memStore = null;
 
+  var TXT_KUMA = "\u718A\u7F60";
+  var TXT_LEADER = "\u96C6\u7D50\u4E3B";
+  var TXT_HERO = "\u82F1\u96C4";
+  var TXT_RIDER_HERO = "\u4E57\u308A\u82F1\u96C4";
+  var TXT_NONE = "\u7121\u3057";
+  var TXT_UNINPUT = "\u672A\u5165\u529B";
+  var TXT_TARGET = "\u4E57\u308A\u5148";
+  var TXT_RIDER = "\u4E57\u308A\u624B";
+  var TXT_DUP = "\u88AB\u308A";
+
   function makeGroup(){
     return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""], manualPlan: {} };
   }
   function makeSheet(idx){
-    return { name: "\u718A\u7F60" + (idx + 1), groups: [makeGroup()] };
+    return { name: TXT_KUMA + (idx + 1), groups: [makeGroup()] };
   }
   function cloneDef(){
     return [makeSheet(0), makeSheet(1)];
@@ -73,7 +83,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
           var mp = (g && g.manualPlan && typeof g.manualPlan === "object") ? g.manualPlan : {};
           gs.push({ leader: (g && g.leader) ? String(g.leader) : "", heroes: hs, riders: rs, manualPlan: mp });
         }
-        out.push({ name: (s && s.name) ? String(s.name) : ("\u718A\u7F60" + (i + 1)), groups: gs });
+        out.push({ name: (s && s.name) ? String(s.name) : (TXT_KUMA + (i + 1)), groups: gs });
       }
       return out.length ? out : cloneDef();
     } catch(e){
@@ -227,7 +237,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     var pools = [];
     for (var gi = 0; gi < n; gi++) {
       var g = gs[gi];
-      names.push(tr(g.leader) || ("\u96C6\u7D50\u4E3B" + (gi + 1)));
+      names.push(tr(g.leader) || (TXT_LEADER + (gi + 1)));
       var seen = {};
       var pool = [];
       for (var ri = 0; ri < g.riders.length; ri++) {
@@ -325,7 +335,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         var heroVal = assignMap[m3 + "_" + t3] || NONE_VAL;
         var isNone = (heroVal === NONE_VAL || !tr(heroVal));
         var cleanVal = isNone ? NONE_VAL : heroVal;
-        var displayHero = isNone ? "\u7121\u3057" : cleanVal;
+        var displayHero = isNone ? TXT_NONE : cleanVal;
         var isDup = Boolean(!isNone && (riderHeroCount[m3][cleanVal] > 1 || targetHeroCount[t3][cleanVal] > 1));
         byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
         byR[m3].push({ m: m3, t: t3, who: names[t3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
@@ -336,57 +346,39 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 
   function makeText(){
     var sh = db[cur] || db[0];
-    if (view === "plan") {
-      var p = calc(sh);
-      var lines = ["\u3010" + sh.name + " \u7DE8\u6210\u3011", "", "\u25A0 \u4E57\u308A\u5148\u3054\u3068\u306E\u4E57\u308A\u624B"];
-      for (var ti = 0; ti < p.names.length; ti++) {
-        lines.push("\u30FB\u4E57\u308A\u5148\uFF1A" + p.names[ti]);
-        var listT = p.byT[ti];
-        for (var j = 0; j < listT.length; j++) {
-          lines.push("  \u4E57\u308A\u624B\uFF1A" + listT[j].who + " \u2192 " + listT[j].hero + (listT[j].dup ? "\uFF08\u203B\u88AB\u308A\uFF09" : ""));
-        }
-      }
-      lines.push("", "\u25A0 \u96C6\u7D50\u4E3B\u3054\u3068\u306E\u4E57\u308A\u5148\u3068\u82F1\u96C4");
-      for (var ri = 0; ri < p.names.length; ri++) {
-        lines.push("\u30FB\u4E57\u308A\u624B\uFF1A" + p.names[ri]);
-        var listR = p.byR[ri];
-        for (var k = 0; k < listR.length; k++) {
-          lines.push("  \u4E57\u308A\u5148\uFF1A" + listR[k].who + " \u2192 " + listR[k].hero + (listR[k].dup ? "\uFF08\u203B\u88AB\u308A\uFF09" : ""));
-        }
-      }
-      return lines.join("\n");
+    var lines = [];
+    lines.push("[" + sh.name + "]");
+    for (var gi = 0; gi < sh.groups.length; gi++) {
+      var g = sh.groups[gi];
+      lines.push(TXT_LEADER + ": " + (tr(g.leader) || TXT_UNINPUT));
+      lines.push("  " + TXT_LEADER + TXT_HERO + ": " + (joinNonEmpty(g.heroes, " / ") || TXT_UNINPUT));
+      lines.push("  " + TXT_RIDER_HERO + ": " + (joinNonEmpty(g.riders, " / ") || TXT_NONE));
     }
-
-    var all = [];
-    for (var si = 0; si < db.length; si++) {
-      var s = db[si];
-      all.push("\u3010" + s.name + "\u3011");
-      for (var gi = 0; gi < s.groups.length; gi++) {
-        var g = s.groups[gi];
-        all.push("\u96C6\u7D50" + (gi + 1) + " \u96C6\u7D50\u4E3B\uFF1A" + (tr(g.leader) || "\u672A\u5165\u529B"));
-        all.push("  \u96C6\u7D50\u82F1\u96C4\uFF1A" + (joinNonEmpty(g.heroes, " / ") || "\u672A\u5165\u529B"));
-        all.push("  \u4E57\u308A\u82F1\u96C4\uFF1A" + (joinNonEmpty(g.riders, " / ") || "\u7121\u3057"));
+    var p = calc(sh);
+    lines.push("");
+    lines.push("[" + TXT_TARGET + "]");
+    for (var ti = 0; ti < p.names.length; ti++) {
+      lines.push(p.names[ti]);
+      var listT = p.byT[ti];
+      for (var j = 0; j < listT.length; j++) {
+        lines.push("  " + listT[j].who + " -> " + listT[j].hero + (listT[j].dup ? " (" + TXT_DUP + ")" : ""));
       }
-      all.push("");
     }
-    return all.join("\n");
-  }
-
-  function renderTextFooter(){
-    if (view === "edit") return "";
-    var html = '<div class="row-tabs">';
-    html += '<button type="button" onclick="window.__copyText()">\u30C6\u30AD\u30B9\u30C8\u3067\u30B3\u30D4\u30FC</button>';
-    html += '<button type="button" onclick="window.__toggleTextBox()">' + (showTextBox ? "\u30C6\u30AD\u30B9\u30C8\u6B04\u3092\u96A0\u3059" : "\u30C6\u30AD\u30B9\u30C8\u3092\u8868\u793A") + '</button>';
-    html += '</div>';
-    if (showTextBox) {
-      html += '<div class="box"><div class="lbl">\u30B3\u30D4\u30FC\u7528\u30C6\u30AD\u30B9\u30C8</div><textarea class="copy-area" id="plainTextBox" readonly>' + esc(makeText()) + '</textarea></div>';
+    lines.push("");
+    lines.push("[" + TXT_RIDER + "]");
+    for (var ri = 0; ri < p.names.length; ri++) {
+      lines.push(p.names[ri]);
+      var listR = p.byR[ri];
+      for (var k = 0; k < listR.length; k++) {
+        lines.push("  " + listR[k].who + " -> " + listR[k].hero + (listR[k].dup ? " (" + TXT_DUP + ")" : ""));
+      }
     }
-    return html;
+    return lines.join("\n");
   }
 
   function renderSelect(m, t, rawHero, pool){
     var noneSel = (rawHero === NONE_VAL) ? " selected" : "";
-    var opts = ['<option value="' + NONE_VAL + '"' + noneSel + '>\u7121\u3057</option>'];
+    var opts = ['<option value="' + NONE_VAL + '"' + noneSel + '>' + TXT_NONE + '</option>'];
     var list = pool.slice(0);
     if (rawHero && rawHero !== NONE_VAL && indexOfVal(list, rawHero) === -1) {
       list.unshift(rawHero);
@@ -409,19 +401,24 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     h += '<button type="button" class="' + (view === "edit" ? "on" : "") + '" onclick="window.__setView(\'edit\')">\u5165\u529B</button>';
     h += '<button type="button" class="' + (view === "list" ? "on" : "") + '" onclick="window.__setView(\'list\')">\u4E00\u89A7</button>';
     h += '<button type="button" class="' + (view === "plan" ? "on" : "") + '" onclick="window.__setView(\'plan\')">\u7DE8\u6210</button>';
+    h += '<button type="button" onclick="window.__textBtn()">\u30C6\u30AD\u30B9\u30C8\u5316</button>';
     h += '<button type="button" onclick="window.__pull()">\u21BB \u6700\u65B0\u3092\u53D6\u5F97</button>';
     h += '<span class="msg" id="statusMsg">' + esc(statusText) + '</span>';
     h += '</div>';
+
+    if (showTextBox) {
+      h += '<div class="box"><div class="lbl">\u30C6\u30AD\u30B9\u30C8\u51FA\u529B</div><textarea class="copy-area" id="plainTextBox" readonly>' + esc(makeText()) + '</textarea></div>';
+    }
 
     if (view === "edit") {
       h += '<div class="row-tabs">';
       for (var i = 0; i < db.length; i++) {
         h += '<button type="button" class="' + (i === cur ? "on" : "") + '" onclick="window.__setSheet(' + i + ')">' + esc(db[i].name) + '</button>';
       }
-      h += '<button type="button" onclick="window.__addSheet()">\uFF0B \u718A\u7F60\u8FFD\u52A0</button>';
+      h += '<button type="button" onclick="window.__addSheet()">\uFF0B ' + TXT_KUMA + '\u8FFD\u52A0</button>';
       h += '</div>';
 
-      h += '<div class="box"><div class="lbl">\u718A\u7F60\u540D</div><div style="display:flex;gap:8px">';
+      h += '<div class="box"><div class="lbl">' + TXT_KUMA + '\u540D</div><div style="display:flex;gap:8px">';
       h += '<input class="in" value="' + esc(sh.name) + '" onchange="window.__renameSheet(this.value)">';
       if (db.length > 1) h += '<button type="button" onclick="window.__delSheet()">\u524A\u9664</button>';
       h += '</div></div>';
@@ -429,33 +426,32 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       for (var gi = 0; gi < sh.groups.length; gi++) {
         var g = sh.groups[gi];
         h += '<div class="box">';
-        h += '<div class="head"><span>\u96C6\u7D50\u4E3B</span><input value="' + esc(g.leader) + '" placeholder="\u540D\u524D" onchange="window.__leader(' + gi + ',this.value)">';
+        h += '<div class="head"><span>' + TXT_LEADER + '</span><input value="' + esc(g.leader) + '" placeholder="\u540D\u524D" onchange="window.__leader(' + gi + ',this.value)">';
         if (sh.groups.length > 1) h += '<button type="button" onclick="window.__delGroup(' + gi + ')">\u524A\u9664</button>';
         h += '</div>';
-        h += '<div class="lbl">\u96C6\u7D50\u82F1\u96C4</div><div class="grid3">';
+        h += '<div class="lbl">' + TXT_LEADER + TXT_HERO + '</div><div class="grid3">';
         for (var hi = 0; hi < 3; hi++) {
-          h += '<input class="in" placeholder="\u82F1\u96C4' + (hi + 1) + '" value="' + esc(g.heroes[hi]) + '" onchange="window.__hero(' + gi + ',' + hi + ',this.value)">';
+          h += '<input class="in" placeholder="' + TXT_HERO + (hi + 1) + '" value="' + esc(g.heroes[hi]) + '" onchange="window.__hero(' + gi + ',' + hi + ',this.value)">';
         }
         h += '</div>';
-        h += '<div class="lbl">\u4E57\u308A\u82F1\u96C4\uFF08\u7A7A\u6B04\u3067\u3082\u53EF\uFF09</div><div style="display:grid;gap:6px">';
+        h += '<div class="lbl">' + TXT_RIDER_HERO + '\uFF08\u7A7A\u6B04\u3067\u3082\u53EF\uFF09</div><div style="display:grid;gap:6px">';
         for (var ri = 0; ri < 5; ri++) {
-          h += '<input class="in" placeholder="\u4E57\u308A\u82F1\u96C4' + (ri + 1) + '\uFF08\u4EFB\u610F\uFF09" value="' + esc(g.riders[ri]) + '" onchange="window.__rider(' + gi + ',' + ri + ',this.value)">';
+          h += '<input class="in" placeholder="' + TXT_RIDER_HERO + (ri + 1) + '\uFF08\u4EFB\u610F\uFF09" value="' + esc(g.riders[ri]) + '" onchange="window.__rider(' + gi + ',' + ri + ',this.value)">';
         }
         h += '</div></div>';
       }
-      h += '<button type="button" onclick="window.__addGroup()">\uFF0B \u96C6\u7D50\u4E3B\u3092\u8FFD\u52A0</button>';
+      h += '<button type="button" onclick="window.__addGroup()">\uFF0B ' + TXT_LEADER + '\u3092\u8FFD\u52A0</button>';
     } else if (view === "list") {
       for (var si = 0; si < db.length; si++) {
         var s = db[si];
         h += '<h3 style="margin:4px 0 0">' + esc(s.name) + '</h3>';
         for (var gj = 0; gj < s.groups.length; gj++) {
           var grp = s.groups[gj];
-          h += '<div class="box"><div><b>\u96C6\u7D50\u4E3B\uFF1A</b>' + esc(tr(grp.leader) || "\u672A\u5165\u529B") + '</div>';
-          h += '<div class="lbl">\u96C6\u7D50\u82F1\u96C4\uFF1A' + esc(joinNonEmpty(grp.heroes, " / ") || "\u672A\u5165\u529B") + '</div>';
-          h += '<div class="lbl">\u4E57\u308A\u82F1\u96C4\uFF1A' + esc(joinNonEmpty(grp.riders, " / ") || "\u7121\u3057") + '</div></div>';
+          h += '<div class="box"><div><b>' + TXT_LEADER + '\uFF1A</b>' + esc(tr(grp.leader) || TXT_UNINPUT) + '</div>';
+          h += '<div class="lbl">' + TXT_LEADER + TXT_HERO + '\uFF1A' + esc(joinNonEmpty(grp.heroes, " / ") || TXT_UNINPUT) + '</div>';
+          h += '<div class="lbl">' + TXT_RIDER_HERO + '\uFF1A' + esc(joinNonEmpty(grp.riders, " / ") || TXT_NONE) + '</div></div>';
         }
       }
-      h += renderTextFooter();
     } else {
       var p = calc(sh);
       h += '<div class="row-tabs">';
@@ -465,46 +461,45 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       h += '<button type="button" onclick="window.__resetAuto()">\u21BB \u81EA\u52D5\u7DE8\u6210\u3057\u76F4\u3059</button>';
       h += '</div>';
 
-      h += '<h3 style="margin:0">' + esc(sh.name) + ' \u2460 \u4E57\u308A\u5148\u3054\u3068\u306E\u4E57\u308A\u624B</h3>';
+      h += '<h3 style="margin:0">' + esc(sh.name) + ' \u2460 ' + TXT_TARGET + '\u3054\u3068\u306E' + TXT_RIDER + '</h3>';
       for (var ti = 0; ti < p.names.length; ti++) {
-        h += '<div class="box"><b>\u4E57\u308A\u5148\uFF1A' + esc(p.names[ti]) + '</b>';
+        h += '<div class="box"><b>' + TXT_TARGET + '\uFF1A' + esc(p.names[ti]) + '</b>';
         var itemsT = p.byT[ti];
-        if (!itemsT.length) h += '<div class="card-item">\u4ED6\u306E\u96C6\u7D50\u4E3B\u304C\u3044\u307E\u305B\u3093</div>';
+        if (!itemsT.length) h += '<div class="card-item">\u4ED6\u306E' + TXT_LEADER + '\u304C\u3044\u307E\u305B\u3093</div>';
         for (var idxT = 0; idxT < itemsT.length; idxT++) {
           var xt = itemsT[idxT];
           var clsT = xt.dup ? " dup" : (xt.isNone ? " none-item" : "");
-          var badgeT = xt.dup ? ' <span class="warn-txt">\u203B\u3053\u306E\u718A\u7F60\u5185\u3067\u88AB\u308A\u3042\u308A</span>' : (xt.isNone ? ' <span class="none-txt">\u203B\u5019\u88DC\u306A\u3057</span>' : "");
+          var badgeT = xt.dup ? ' <span class="warn-txt">\u203B\u3053\u306E' + TXT_KUMA + '\u5185\u3067' + TXT_DUP + '\u3042\u308A</span>' : (xt.isNone ? ' <span class="none-txt">\u203B\u5019\u88DC\u306A\u3057</span>' : "");
           h += '<div class="card-item' + clsT + '">';
-          h += '<div>\u4E57\u308A\u624B\uFF1A<b>' + esc(xt.who) + '</b>' + badgeT + '</div>';
+          h += '<div>' + TXT_RIDER + '\uFF1A<b>' + esc(xt.who) + '</b>' + badgeT + '</div>';
           h += renderSelect(xt.m, xt.t, xt.rawHero, xt.pool);
           h += '</div>';
         }
         h += '</div>';
       }
 
-      h += '<h3 style="margin:6px 0 0">' + esc(sh.name) + ' \u2461 \u96C6\u7D50\u4E3B\u3054\u3068\u306E\u4E57\u308A\u5148\u3068\u82F1\u96C4</h3>';
+      h += '<h3 style="margin:6px 0 0">' + esc(sh.name) + ' \u2461 ' + TXT_LEADER + '\u3054\u3068\u306E' + TXT_TARGET + '\u3068' + TXT_HERO + '</h3>';
       for (var ri2 = 0; ri2 < p.names.length; ri2++) {
-        h += '<div class="box"><b>\u4E57\u308A\u624B\uFF1A' + esc(p.names[ri2]) + '</b>';
+        h += '<div class="box"><b>' + TXT_RIDER + '\uFF1A' + esc(p.names[ri2]) + '</b>';
         var itemsR = p.byR[ri2];
-        if (!itemsR.length) h += '<div class="card-item">\u4E57\u308A\u5148\u304C\u3042\u308A\u307E\u305B\u3093</div>';
+        if (!itemsR.length) h += '<div class="card-item">' + TXT_TARGET + '\u304C\u3042\u308A\u307E\u305B\u3093</div>';
         for (var idxR = 0; idxR < itemsR.length; idxR++) {
           var xr = itemsR[idxR];
           var clsR = xr.dup ? " dup" : (xr.isNone ? " none-item" : "");
-          var badgeR = xr.dup ? ' <span class="warn-txt">\u203B\u3053\u306E\u718A\u7F60\u5185\u3067\u88AB\u308A\u3042\u308A</span>' : (xr.isNone ? ' <span class="none-txt">\u203B\u5019\u88DC\u306A\u3057</span>' : "");
+          var badgeR = xr.dup ? ' <span class="warn-txt">\u203B\u3053\u306E' + TXT_KUMA + '\u5185\u3067' + TXT_DUP + '\u3042\u308A</span>' : (xr.isNone ? ' <span class="none-txt">\u203B\u5019\u88DC\u306A\u3057</span>' : "");
           h += '<div class="card-item' + clsR + '">';
-          h += '<div>\u4E57\u308A\u5148\uFF1A<b>' + esc(xr.who) + '</b>' + badgeR + '</div>';
+          h += '<div>' + TXT_TARGET + '\uFF1A<b>' + esc(xr.who) + '</b>' + badgeR + '</div>';
           h += renderSelect(xr.m, xr.t, xr.rawHero, xr.pool);
           h += '</div>';
         }
         h += '</div>';
       }
-      h += renderTextFooter();
     }
 
     root.innerHTML = h;
   }
 
-  window.__setView = function(v){ view = v; showTextBox = false; draw(); };
+  window.__setView = function(v){ view = v; draw(); };
   window.__setSheet = function(i){ cur = i; draw(); };
   window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
   window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
@@ -527,32 +522,24 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     }
     save(true, true);
   };
-  window.__toggleTextBox = function(){ showTextBox = !showTextBox; draw(); };
-  window.__copyText = function(){
+  window.__textBtn = function(){
     var txt = makeText();
-    showTextBox = true;
+    showTextBox = !showTextBox;
     draw();
-    var box = document.getElementById("plainTextBox");
-    if (box) {
-      try { box.focus(); box.select(); } catch(e){}
-    }
-    var ok = function(){ setStatus("\u30C6\u30AD\u30B9\u30C8\u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F"); };
-    var ng = function(){
+    if (showTextBox) {
+      var box = document.getElementById("plainTextBox");
+      if (box) {
+        try { box.focus(); box.select(); } catch(e){}
+      }
       try {
-        if (box && document.execCommand && document.execCommand("copy")) ok();
-        else setStatus("\u30C6\u30AD\u30B9\u30C8\u6B04\u3092\u9078\u629E\u3057\u3066\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044");
-      } catch(e){
-        setStatus("\u30C6\u30AD\u30B9\u30C8\u6B04\u3092\u9078\u629E\u3057\u3066\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044");
-      }
-    };
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(ok, ng);
-      } else {
-        ng();
-      }
-    } catch(e){
-      ng();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function(){
+            setStatus("\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+          }, function(){
+            setStatus("\u6B04\u304B\u3089\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044");
+          });
+        }
+      } catch(e){}
     }
   };
   window.__pull = function(){ pull(); };
