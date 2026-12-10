@@ -30,45 +30,20 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <body>
 <div class="wrap" id="root">
   <h2 style="margin:0">熊罠英雄 入力表</h2>
-  <div class="row-tabs">
-    <button type="button" class="on" onclick="window.__setView('edit')">入力</button>
-    <button type="button" onclick="window.__setView('list')">一覧</button>
-    <button type="button" onclick="window.__setView('plan')">編成</button>
-    <button type="button" onclick="window.__pull()">↻ 最新を取得</button>
-    <span class="msg" id="statusMsg"></span>
+  <div class="box">画面を準備しています…（そのまま表示されない場合は下の「再描画」を押してください）
+    <div><button type="button" onclick="if(window.__draw)window.__draw()">再描画</button></div>
   </div>
-  <div class="row-tabs">
-    <button type="button" class="on" onclick="window.__setSheet(0)">熊罠1</button>
-    <button type="button" onclick="window.__setSheet(1)">熊罠2</button>
-    <button type="button" onclick="window.__addSheet()">＋ 熊罠追加</button>
-  </div>
-  <div class="box">
-    <div class="lbl">熊罠名</div>
-    <input class="in" value="熊罠1" oninput="window.__renameSheetLive(this.value)" onchange="window.__renameSheet(this.value)">
-  </div>
-  <div class="box">
-    <div class="head"><span>集結主</span><input value="" placeholder="名前" oninput="window.__leaderLive(0,this.value)" onchange="window.__leader(0,this.value)"></div>
-    <div class="lbl">集結英雄</div>
-    <div class="grid3">
-      <input class="in" placeholder="英雄1" value="" oninput="window.__heroLive(0,0,this.value)" onchange="window.__hero(0,0,this.value)">
-      <input class="in" placeholder="英雄2" value="" oninput="window.__heroLive(0,1,this.value)" onchange="window.__hero(0,1,this.value)">
-      <input class="in" placeholder="英雄3" value="" oninput="window.__heroLive(0,2,this.value)" onchange="window.__hero(0,2,this.value)">
-    </div>
-    <div class="lbl">乗り英雄（空欄でも可）</div>
-    <div style="display:grid;gap:6px">
-      <input class="in" placeholder="乗り英雄1（任意）" value="" oninput="window.__riderLive(0,0,this.value)" onchange="window.__rider(0,0,this.value)">
-      <input class="in" placeholder="乗り英雄2（任意）" value="" oninput="window.__riderLive(0,1,this.value)" onchange="window.__rider(0,1,this.value)">
-      <input class="in" placeholder="乗り英雄3（任意）" value="" oninput="window.__riderLive(0,2,this.value)" onchange="window.__rider(0,2,this.value)">
-      <input class="in" placeholder="乗り英雄4（任意）" value="" oninput="window.__riderLive(0,3,this.value)" onchange="window.__rider(0,3,this.value)">
-      <input class="in" placeholder="乗り英雄5（任意）" value="" oninput="window.__riderLive(0,4,this.value)" onchange="window.__rider(0,4,this.value)">
-    </div>
-  </div>
-  <button type="button" onclick="window.__addGroup()">＋ 集結主を追加</button>
 </div>
 <script>
+window.onerror = function(msg, src, line){
+  var el = document.getElementById("root");
+  if (el && (!el.innerHTML || el.innerHTML.indexOf("準備しています") !== -1)) {
+    el.innerHTML = '<div class="box"><b>表示エラー</b><div class="msg">' + String(msg || "") + (line ? " (L" + line + ")" : "") + '</div></div>';
+  }
+};
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v18";
+  var SK = "kumawana_v19";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -87,11 +62,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   function newS(i){
     return { name: "熊罠" + (i+1), groups: [newG("")] };
   }
-  var def = [
-    { name: "熊罠1", groups: [newG("")] },
-    { name: "熊罠2", groups: [newG("")] }
-  ];
-
   function cloneDef(){
     return [
       { name: "熊罠1", groups: [{ leader: "", heroes: ["","",""], riders: ["","","","",""], manualPlan: {} }] },
@@ -455,6 +425,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 
   function draw(){
     try {
+      if (!root) root = document.getElementById("root");
       if (!root) return;
       if (cur >= db.length) cur = 0;
       var sh = db[cur];
@@ -556,9 +527,14 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       }
 
       root.innerHTML = h;
-    } catch(e){}
+    } catch(e){
+      if (root) {
+        root.innerHTML = '<div class="box"><b>描画エラー</b><div class="msg">' + esc(e && e.message ? e.message : "") + '</div></div>';
+      }
+    }
   }
 
+  window.__draw = draw;
   window.__setView = function(v){ view = v; showTextBox = false; draw(); pull(false); };
   window.__setSheet = function(i){ cur = i; draw(); };
   window.__addSheet = function(){ db.push(newS(db.length)); cur = db.length - 1; save(true, true); };
@@ -573,4 +549,8 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 
   window.__renameSheet = function(v){ db[cur].name = v; save(true, false); };
   window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
-  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false);
+  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
+  window.__rider = function(gi, ri, v){ db[cur].groups[gi].riders[ri] = v; save(true, false); };
+
+  window.__setManual = function(m, t, val){
+    if (!db[cur] || !db[cur].groups[m]) return;
