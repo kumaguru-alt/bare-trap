@@ -43,6 +43,8 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:9px;
 .badge.join{background:#e7edf5;color:#263241}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f4f6fa;padding:7px 9px;border-radius:8px}
 .srole{font-size:12px;font-weight:700;color:#5c6678;white-space:nowrap}
+.tgroup{display:grid;gap:6px;padding:8px;border:1px dashed #cbd5e1;border-radius:10px;background:#fcfdff}
+.tg-lbl{font-size:11px;font-weight:800;color:#24578a}
 select.sel{flex:1;max-width:240px;padding:6px 8px;border:1px solid #bfc8d8;border-radius:7px;font:inherit;font-size:13px;font-weight:700;background:#fff;color:#1d2633}
 .warn{font-size:12px;font-weight:700;color:#b4433a}
 textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;border-radius:9px;font:inherit;font-size:13px;line-height:1.5;background:#fff;color:#1d2633}
@@ -55,13 +57,13 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
 </div>
 <script>
 var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-var KEY = "kuma_6squad_hero_v18";
-var RIDE_ONLY = {"ジェシー":1,"ジャセル":1,"ソユン":1};
+var KEY = "kuma_6squad_hero_v19";
+var RIDE_HEROES = {"ジェシー":1,"ジャセル":1,"ソユン":1};
 var TROOP_SLOTS = ["盾兵","槍兵","弓兵"];
 var HEROES = [
-  ["ジェシー","槍兵","乗り専用・与ダメUP",98],
-  ["ジャセル","弓兵","乗り専用・与ダメUP",98],
-  ["ソユン","弓兵","乗り専用・攻撃UP",96],
+  ["ジェシー","槍兵","乗り英雄・与ダメUP",98],
+  ["ジャセル","弓兵","乗り英雄・与ダメUP",98],
+  ["ソユン","弓兵","乗り英雄・攻撃UP",96],
   ["ヘクトー","盾兵","集結主力・S5",96],
   ["アクモス","盾兵","集結主力・S4",94],
   ["ジャスミン","槍兵","集結主力",90],
@@ -101,13 +103,13 @@ function clamp(n,a,b){ n = parseInt(n,10); if (isNaN(n)) return a; return n < a 
 function inArr(arr,v){ if (!arr || !arr.length) return 0; for (var i=0;i<arr.length;i++) if (arr[i]===v) return 1; return 0; }
 function canon(n){ n = tr(n); return ALIAS[n] || n; }
 function makeH(o,st,sk){ return {owned:!!o,stars:clamp(st,0,5),skill1:clamp(sk,0,5)}; }
-function makeJoin(i,h1,h2,h3){ return {name:"参加者"+(i+1),heroes:[canon(h1||""),canon(h2||""),canon(h3||"")]}; }
-function normJoin(r,i){
-  if (!r || typeof r !== "object") return makeJoin(i,"","","");
-  var ha = ["","",""];
-  if (r.heroes && r.heroes.length) { for (var k=0;k<3;k++) ha[k]=canon(r.heroes[k]||""); }
-  else { ha[0]=canon(r.hero||""); }
-  return {name:tr(r.name)||("参加者"+(i+1)),heroes:ha};
+function makeJoin(h1,t0,t1,t2){ return {first:canon(h1||""),troops:[canon(t0||""),canon(t1||""),canon(t2||"")]}; }
+function normJoin(r){
+  if (!r || typeof r !== "object") return makeJoin("","","","");
+  var trs = ["","",""];
+  if (r.troops && r.troops.length) { for (var k=0;k<3;k++) trs[k]=canon(r.troops[k]||""); }
+  else if (r.heroes && r.heroes.length) { for (var k2=0;k2<3;k2++) trs[k2]=canon(r.heroes[k2]||""); }
+  return {first:canon(r.first||""),troops:trs};
 }
 function makePlayer(name){
   var hm = {};
@@ -138,11 +140,16 @@ function normPlayer(raw){
     }
   }
   if (raw.plan && typeof raw.plan === "object") {
+    var rFirst = canon((raw.plan.rallyFirst !== undefined ? raw.plan.rallyFirst : "") || "");
     var rl = ["","",""];
-    if (raw.plan.rally && raw.plan.rally.length) { for (var r=0;r<3;r++) rl[r]=canon(raw.plan.rally[r]||""); }
+    var rSrc = raw.plan.rallyTroops || raw.plan.rally;
+    if (rSrc && rSrc.length) {
+      if (!rFirst && rSrc.length >= 4) { rFirst = canon(rSrc[0]||""); rl = [canon(rSrc[1]||""),canon(rSrc[2]||""),canon(rSrc[3]||"")]; }
+      else { for (var r=0;r<3;r++) rl[r]=canon(rSrc[r]||""); }
+    }
     var jn = [];
-    for (var j=0;j<5;j++) jn.push(normJoin((raw.plan.joiners&&raw.plan.joiners[j])||null,j));
-    p.plan = {leader:tr(raw.plan.leader)||tr(p.name)||"集結主",rally:rl,joiners:jn};
+    for (var j=0;j<5;j++) jn.push(normJoin((raw.plan.joiners&&raw.plan.joiners[j])||null));
+    p.plan = {leader:tr(raw.plan.leader)||tr(p.name)||"集結主",rallyFirst:rFirst,rallyTroops:rl,joiners:jn};
   }
   return p;
 }
@@ -150,7 +157,7 @@ function normPlayer(raw){
 var state = {tab:"input",pIdx:0,ownedOnly:0,showText:0,status:"",customDraft:"",players:[makePlayer("プレイヤー1")]};
 
 function loadLocal(){
-  var keys = [KEY,"kuma_6squad_hero_v17","kuma_6squad_hero_v16","kuma_6squad_hero_v15","kuma_6squad_hero_v14","kuma_6squad_hero_v13","kuma_6squad_hero_v12","kuma_6squad_hero_v11","kuma_6squad_hero_v10","kuma_6squad_hero_v9","kuma_6squad_hero_v8","kuma_6squad_hero_v7","kuma_6squad_hero_v6","kuma_6squad_hero_v5","kuma_6squad_hero_v4","kuma_6squad_hero_db_v3"];
+  var keys = [KEY,"kuma_6squad_hero_v18","kuma_6squad_hero_v17","kuma_6squad_hero_v16","kuma_6squad_hero_v15","kuma_6squad_hero_v14","kuma_6squad_hero_v13","kuma_6squad_hero_v12","kuma_6squad_hero_v11","kuma_6squad_hero_v10","kuma_6squad_hero_v9","kuma_6squad_hero_v8","kuma_6squad_hero_v7","kuma_6squad_hero_v6","kuma_6squad_hero_v5","kuma_6squad_hero_v4","kuma_6squad_hero_db_v3"];
   for (var i=0;i<keys.length;i++) {
     try {
       if (typeof localStorage === "undefined") break;
@@ -213,8 +220,12 @@ function removeH(p,hn){
   p.custom = nc;
   if (p.hmap[hn]) p.hmap[hn].owned = 0;
   if (p.plan) {
-    for (var r=0;r<p.plan.rally.length;r++) if (p.plan.rally[r]===hn) p.plan.rally[r]="";
-    for (var j=0;j<p.plan.joiners.length;j++) for (var s=0;s<3;s++) if (p.plan.joiners[j].heroes[s]===hn) p.plan.joiners[j].heroes[s]="";
+    if (p.plan.rallyFirst === hn) p.plan.rallyFirst = "";
+    for (var r=0;r<3;r++) if (p.plan.rallyTroops[r]===hn) p.plan.rallyTroops[r]="";
+    for (var j=0;j<5;j++) {
+      if (p.plan.joiners[j].first === hn) p.plan.joiners[j].first = "";
+      for (var s=0;s<3;s++) if (p.plan.joiners[j].troops[s]===hn) p.plan.joiners[j].troops[s]="";
+    }
   }
 }
 
@@ -223,90 +234,98 @@ function getOwned(p){
   for (var i=0;i<all.length;i++) {
     var h = all[i], st = p.hmap[h.name]||makeH(0,0,0);
     if (st.owned) {
-      var ro = !!RIDE_ONLY[h.name];
-      var rb = ro ? 120 : ((h.buff.indexOf("与ダメUP")>=0||h.buff.indexOf("攻撃UP")>=0) ? 45 : ((h.buff.indexOf("確率ダメ")>=0||h.buff.indexOf("被ダメUP")>=0||h.buff.indexOf("ダメUP")>=0) ? 28 : 0));
-      out.push({name:h.name,type:h.type,buff:h.buff,stars:st.stars,skill1:st.skill1,rideOnly:ro,rallySc:st.stars*35+st.skill1*24+h.base,joinSc:rb+st.skill1*45+st.stars*6+Math.round(h.base*0.2),subSc:st.stars*25+st.skill1*20+Math.round(h.base*0.6)});
+      var isRide = !!RIDE_HEROES[h.name];
+      var rb = isRide ? 130 : ((h.buff.indexOf("与ダメUP")>=0||h.buff.indexOf("攻撃UP")>=0) ? 45 : ((h.buff.indexOf("確率ダメ")>=0||h.buff.indexOf("被ダメUP")>=0||h.buff.indexOf("ダメUP")>=0) ? 28 : 0));
+      out.push({
+        name:h.name,type:h.type,buff:h.buff,stars:st.stars,skill1:st.skill1,isRide:isRide,
+        rallySc:st.stars*35+st.skill1*24+h.base,
+        joinSc:rb+st.skill1*45+st.stars*6+Math.round(h.base*0.2),
+        subSc:st.stars*25+st.skill1*20+Math.round(h.base*0.6)
+      });
     }
   }
   return out;
 }
 
+function pickAny(list, used){
+  for (var i=0;i<list.length;i++) {
+    var n = list[i].name;
+    if (!used[n]) { used[n] = 1; return n; }
+  }
+  return "";
+}
+
 function pickByType(list, used, reqType){
   for (var i=0;i<list.length;i++) {
     var h = list[i];
-    if (!used[h.name] && h.type === reqType) {
-      used[h.name] = 1;
-      return h.name;
-    }
+    if (!used[h.name] && h.type === reqType) { used[h.name] = 1; return h.name; }
   }
   return "";
 }
 
 function makePlan(p){
   var owned = getOwned(p), used = {};
-
-  // 1. Rally 1: fixed troop types [盾兵, 槍兵, 弓兵], excluding ride-only
-  var rc = []; for (var o=0;o<owned.length;o++) if (!owned[o].rideOnly) rc.push(owned[o]);
-  rc.sort(function(a,b){return b.rallySc-a.rallySc;});
-  var rally = ["","",""];
-  for (var t=0;t<3;t++) rally[t] = pickByType(rc, used, TROOP_SLOTS[t]);
-
-  // 2. Joiners 1..5: each squad has fixed troop types [盾兵, 槍兵, 弓兵], ride priority first
+  var rallySorted = owned.slice(0).sort(function(a,b){return b.rallySc-a.rallySc;});
   var joinSorted = owned.slice(0).sort(function(a,b){return b.joinSc-a.joinSc;});
-  var joiners = [];
-  for (var j=0;j<5;j++) joiners.push({name:"参加者"+(j+1),heroes:["","",""]});
+  var subSorted = owned.slice(0).sort(function(a,b){return b.subSc-a.subSc;});
 
-  // First pass: assign best ride/join hero per troop type across the 5 squads
+  // 集結1: 第1英雄を上、下に盾・槍・弓グループ
+  var rallyFirst = pickAny(rallySorted, used);
+  var rallyTroops = ["","",""];
+  for (var rt=0;rt<3;rt++) rallyTroops[rt] = pickByType(rallySorted, used, TROOP_SLOTS[rt]);
+
+  // 参加編成1〜5: 第1英雄を上（乗り英雄優先）、下に盾・槍・弓グループ
+  var joiners = [];
+  for (var j=0;j<5;j++) {
+    var jFirst = pickAny(joinSorted, used);
+    joiners.push({first:jFirst, troops:["","",""]});
+  }
   for (var t1=0;t1<3;t1++) {
     for (var j1=0;j1<5;j1++) {
-      joiners[j1].heroes[t1] = pickByType(joinSorted, used, TROOP_SLOTS[t1]);
+      joiners[j1].troops[t1] = pickByType(joinSorted, used, TROOP_SLOTS[t1]);
     }
   }
-
-  // Second pass: fill any remaining empty troop slots per squad from remaining owned heroes of that troop type
-  var subSorted = owned.slice(0).sort(function(a,b){return b.subSc-a.subSc;});
   for (var t2=0;t2<3;t2++) {
     for (var j2=0;j2<5;j2++) {
-      if (!joiners[j2].heroes[t2]) {
-        joiners[j2].heroes[t2] = pickByType(subSorted, used, TROOP_SLOTS[t2]);
-      }
+      if (!joiners[j2].troops[t2]) joiners[j2].troops[t2] = pickByType(subSorted, used, TROOP_SLOTS[t2]);
     }
   }
 
-  return {leader:tr(p.name)||"集結主",rally:rally,joiners:joiners};
+  return {leader:tr(p.name)||"集結主", rallyFirst:rallyFirst, rallyTroops:rallyTroops, joiners:joiners};
 }
 
 function ensurePlan(p,force){
   if (!p.plan || force) p.plan = makePlan(p);
-  if (!p.plan.rally || p.plan.rally.length<3) p.plan.rally=["","",""];
-  if (!p.plan.joiners || p.plan.joiners.length<5) { p.plan.joiners=[]; for (var i=0;i<5;i++) p.plan.joiners.push(makeJoin(i,"","","")); }
-  else { for (var n=0;n<5;n++) p.plan.joiners[n]=normJoin(p.plan.joiners[n],n); }
+  if (p.plan.rallyFirst === undefined) p.plan.rallyFirst = "";
+  if (!p.plan.rallyTroops || p.plan.rallyTroops.length<3) p.plan.rallyTroops=["","",""];
+  if (!p.plan.joiners || p.plan.joiners.length<5) { p.plan.joiners=[]; for (var i=0;i<5;i++) p.plan.joiners.push(makeJoin("","","","")); }
+  else { for (var n=0;n<5;n++) p.plan.joiners[n]=normJoin(p.plan.joiners[n]); }
   return p.plan;
 }
 
 function makeText(p){
   var pl = ensurePlan(p,0), lines = ["【熊罠6編成："+(tr(p.name)||"プレイヤー")+"】"];
-  lines.push("■ 集結1（"+(tr(pl.leader)||"集結主")+"・盾/槍/弓 各1）");
-  lines.push("  ・盾兵: "+(pl.rally[0]||"未設定"));
-  lines.push("  ・槍兵: "+(pl.rally[1]||"未設定"));
-  lines.push("  ・弓兵: "+(pl.rally[2]||"未設定"));
-  lines.push("■ 参加編成（5枠・盾/槍/弓 各1）");
+  lines.push("■ 集結1（"+(tr(pl.leader)||"集結主")+"）");
+  lines.push("  ・第1英雄: "+(pl.rallyFirst||"未設定"));
+  lines.push("  ・盾/槍/弓: 盾 "+(pl.rallyTroops[0]||"未設定")+" / 槍 "+(pl.rallyTroops[1]||"未設定")+" / 弓 "+(pl.rallyTroops[2]||"未設定"));
+  lines.push("■ 参加編成（5枠・第1英雄＋盾/槍/弓）");
   for (var i=0;i<5;i++) {
     var jx = pl.joiners[i];
-    lines.push("  "+(i+1)+". "+(tr(jx.name)||("参加者"+(i+1)))+" ： 盾 "+(jx.heroes[0]||"未設定")+" / 槍 "+(jx.heroes[1]||"未設定")+" / 弓 "+(jx.heroes[2]||"未設定"));
+    lines.push("  "+(i+1)+". 第1英雄: "+(jx.first||"未設定")+" ｜ 盾 "+(jx.troops[0]||"未設定")+" / 槍 "+(jx.troops[1]||"未設定")+" / 弓 "+(jx.troops[2]||"未設定"));
   }
   return lines.join("\n");
 }
 
-function selByTroop(cur,owned,used,role,idx,slot,reqType){
+function selHero(cur,owned,used,role,idx,slot,reqType){
   var opts = ['<option value=""'+(!cur?" selected":"")+'>未設定</option>'], hasCur = !cur;
   for (var i=0;i<owned.length;i++) {
     var h = owned[i], isSel = (h.name===cur);
-    if (h.type !== reqType && !isSel) continue;
-    if (role==="rally" && h.rideOnly && !isSel) continue;
+    if (reqType && h.type !== reqType && !isSel) continue;
     if (!isSel && used[h.name]) continue;
     if (isSel) hasCur = 1;
-    var suf = h.rideOnly ? ("（乗り専用/スキル"+h.skill1+"）") : ("（★"+h.stars+"/スキル"+h.skill1+"）");
+    var rMark = h.isRide ? "乗り/" : "";
+    var tpMark = reqType ? "" : (h.type+"/");
+    var suf = "（"+rMark+tpMark+"★"+h.stars+"/スキル"+h.skill1+"）";
     opts.push('<option value="'+esc(h.name)+'"'+(isSel?" selected":"")+'>'+esc(h.name+suf)+'</option>');
   }
   if (!hasCur && cur) opts.splice(1,0,'<option value="'+esc(cur)+'" selected>'+esc(cur)+'</option>');
@@ -323,12 +342,12 @@ function renderInput(p){
   if (p.hidden && p.hidden.length>0) h += '<button type="button" class="sub" data-act="restoreH">削除済みを戻す('+p.hidden.length+')</button>';
   h += '<button type="button" class="'+(state.ownedOnly?"on":"")+'" data-act="filter">'+(state.ownedOnly?"所持のみ表示中":"所持のみ絞り込み")+'</button></div></div>';
   h += '<div class="row"><input class="in" style="flex:1" id="cDraft" placeholder="一覧にない英雄名を追加" value="'+esc(state.customDraft)+'"><button type="button" class="sub" data-act="addC">+ 追加</button></div>';
-  h += '<div class="subtxt">※ 各編成は「盾兵・槍兵・弓兵」各1人ずつ固定です。ジェシー・ジャセル・ソユンは参加編成優先（集結1除外）で配置されます。</div>';
+  h += '<div class="subtxt">※ ジェシー・ジャセル・ソユンも所持英雄として全候補に含まれます。各編成は「第1英雄」を上段、その下に「盾兵・槍兵・弓兵」グループを配置します。</div>';
 
   for (var k=0;k<all.length;k++) {
     var item = all[k], st = p.hmap[item.name]||makeH(0,0,0);
     if (state.ownedOnly && !st.owned) continue;
-    var isR = !!RIDE_ONLY[item.name], isB = (!isR && item.buff.indexOf("UP")>=0);
+    var isR = !!RIDE_HEROES[item.name], isB = (!isR && item.buff.indexOf("UP")>=0);
     h += '<div class="hcard '+(st.owned?"owned":"")+'"><div class="htop"><label class="hchk"><input type="checkbox" class="js-own" data-h="'+esc(item.name)+'" '+(st.owned?"checked":"")+'><span class="hname-txt">'+esc(item.name)+'</span></label>';
     h += '<div class="row"><span class="tag">'+esc(item.type)+'</span><span class="tag '+(isR?"ride":(isB?"buff":""))+'">'+esc(item.buff)+'</span><button type="button" class="danger mini" data-act="delH" data-h="'+esc(item.name)+'">削除</button></div></div>';
     h += '<div class="ctrl2"><div class="cbox"><div class="clbl">星数（★'+st.stars+'）</div><div class="pills">';
@@ -340,24 +359,37 @@ function renderInput(p){
   return h+'</div>';
 }
 
+function troopGroupHtml(role, idx, arr, owned, used){
+  var g = '<div class="tgroup"><div class="tg-lbl">盾・槍・弓 グループ</div>';
+  for (var m=0;m<3;m++) {
+    g += '<div class="srow"><span class="srole">'+TROOP_SLOTS[m]+'</span>'+selHero(arr[m],owned,used,role,idx,m,TROOP_SLOTS[m])+'</div>';
+  }
+  return g+'</div>';
+}
+
 function renderPlan(p){
   var owned = getOwned(p), pl = ensurePlan(p,0), used = {};
-  for (var i=0;i<3;i++) if (pl.rally[i]) used[pl.rally[i]]=1;
-  for (var j=0;j<5;j++) for (var s=0;s<3;s++) if (pl.joiners[j].heroes[s]) used[pl.joiners[j].heroes[s]]=1;
+  if (pl.rallyFirst) used[pl.rallyFirst]=1;
+  for (var i=0;i<3;i++) if (pl.rallyTroops[i]) used[pl.rallyTroops[i]]=1;
+  for (var j=0;j<5;j++) {
+    if (pl.joiners[j].first) used[pl.joiners[j].first]=1;
+    for (var s=0;s<3;s++) if (pl.joiners[j].troops[s]) used[pl.joiners[j].troops[s]]=1;
+  }
 
-  var h = '<div class="row" style="justify-content:space-between"><span class="subtxt">所持 '+owned.length+'人から盾・槍・弓 各1人で編成</span><button type="button" class="sub" data-act="replan">自動再編成</button></div>';
+  var h = '<div class="row" style="justify-content:space-between"><span class="subtxt">所持 '+owned.length+'人から重複なしで編成</span><button type="button" class="sub" data-act="replan">自動再編成</button></div>';
   if (!owned.length) h += '<div class="box"><div class="warn">「1. 英雄入力」で所持英雄にチェックを入れてください。</div></div>';
 
-  h += '<div class="scard rally"><div class="shdr"><span class="badge">集結 1</span><span class="subtxt">盾・槍・弓 各1人（乗り専用除外）</span></div>';
+  h += '<div class="scard rally"><div class="shdr"><span class="badge">集結 1</span><span class="subtxt">第1英雄 ＋ 盾・槍・弓</span></div>';
   h += '<div class="srow"><span class="srole">乗り手</span><input class="in" id="plLeader" style="max-width:240px;padding:6px 9px" value="'+esc(pl.leader)+'" placeholder="乗り手名"></div>';
-  for (var r=0;r<3;r++) h += '<div class="srow"><span class="srole">'+TROOP_SLOTS[r]+'</span>'+selByTroop(pl.rally[r],owned,used,"rally",r,null,TROOP_SLOTS[r])+'</div>';
+  h += '<div class="srow"><span class="srole">第1英雄</span>'+selHero(pl.rallyFirst,owned,used,"rallyFirst",0,null,null)+'</div>';
+  h += troopGroupHtml("rallyTroop",0,pl.rallyTroops,owned,used);
   h += '</div>';
 
   for (var n=0;n<5;n++) {
     var jx = pl.joiners[n];
-    h += '<div class="scard"><div class="shdr"><span class="badge join">参加編成 '+(n+1)+'</span><span class="subtxt">盾・槍・弓 各1人（重複なし）</span></div>';
-    h += '<div class="srow"><span class="srole">参加枠 '+(n+1)+'</span><input class="in js-jname" data-idx="'+n+'" style="max-width:240px;padding:6px 9px" value="'+esc(jx.name)+'" placeholder="参加者'+(n+1)+'"></div>';
-    for (var m=0;m<3;m++) h += '<div class="srow"><span class="srole">'+TROOP_SLOTS[m]+'</span>'+selByTroop(jx.heroes[m],owned,used,"joiner",n,m,TROOP_SLOTS[m])+'</div>';
+    h += '<div class="scard"><div class="shdr"><span class="badge join">参加編成 '+(n+1)+'</span><span class="subtxt">第1英雄 ＋ 盾・槍・弓</span></div>';
+    h += '<div class="srow"><span class="srole">第1英雄</span>'+selHero(jx.first,owned,used,"joinFirst",n,null,null)+'</div>';
+    h += troopGroupHtml("joinTroop",n,jx.troops,owned,used);
     h += '</div>';
   }
   return h;
@@ -443,14 +475,12 @@ if (appEl) {
       p.plan=makePlan(p); saveData(1); render();
     }
     else if (t.id==="plLeader") { ensurePlan(p,0).leader=tr(t.value); saveData(1); }
-    else if (t.className && t.className.indexOf("js-jname")>=0) {
-      var idx=parseInt(t.getAttribute("data-idx"),10), pl=ensurePlan(p,0);
-      if (pl.joiners[idx]) pl.joiners[idx].name=tr(t.value); saveData(1);
-    }
     else if (t.tagName==="SELECT") {
       var role=t.getAttribute("data-role"), sIdx=parseInt(t.getAttribute("data-idx"),10), slotIdx=parseInt(t.getAttribute("data-slot"),10), pl2=ensurePlan(p,0);
-      if (role==="rally" && !isNaN(sIdx)) { pl2.rally[sIdx]=t.value; saveData(1); render(); }
-      else if (role==="joiner" && !isNaN(sIdx) && !isNaN(slotIdx) && pl2.joiners[sIdx]) { pl2.joiners[sIdx].heroes[slotIdx]=t.value; saveData(1); render(); }
+      if (role==="rallyFirst") { pl2.rallyFirst=t.value; saveData(1); render(); }
+      else if (role==="rallyTroop" && !isNaN(slotIdx)) { pl2.rallyTroops[slotIdx]=t.value; saveData(1); render(); }
+      else if (role==="joinFirst" && !isNaN(sIdx) && pl2.joiners[sIdx]) { pl2.joiners[sIdx].first=t.value; saveData(1); render(); }
+      else if (role==="joinTroop" && !isNaN(sIdx) && !isNaN(slotIdx) && pl2.joiners[sIdx]) { pl2.joiners[sIdx].troops[slotIdx]=t.value; saveData(1); render(); }
     }
   });
 
