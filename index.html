@@ -386,7 +386,6 @@ try {
       }
     }
 
-    // Build all unlocked (m, t) slots
     var slots = [];
     for (var m2 = 0; m2 < n; m2++) {
       var riderIdx = (m2 + resetSeed) % n;
@@ -396,17 +395,15 @@ try {
       }
     }
 
-    // Theoretical max filled slots for n riders (each can use at most min(n-1, pool.length) heroes)
     var maxPossibleFilled = 0;
     for (var rMax = 0; rMax < n; rMax++) {
-      var cap = Math.min(n - 1, pools[rMax].length);
-      maxPossibleFilled += cap;
+      maxPossibleFilled += Math.min(n - 1, pools[rMax].length);
     }
 
     var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
     var bestScore = -999999999;
     var bestFilled = -1;
-    var stepLimit = 300000;
+    var stepLimit = 600000;
     var steps = 0;
 
     function evalAssign(){
@@ -474,7 +471,7 @@ try {
       var placedAny = false;
 
       if (riderActiveCount[sm] < MAX_SLOTS_PER_RIDER && pList && pList.length > 0) {
-        var startIdx = (idx + st + resetSeed) % pList.length;
+        var startIdx = (idx + resetSeed) % pList.length;
         for (var c = 0; c < pList.length; c++) {
           var cand = pList[(startIdx + c) % pList.length];
           if (!(riderHeroCount[sm][cand] > 0) && !(targetHeroCount[st][cand] > 0)) {
@@ -498,7 +495,12 @@ try {
         }
       }
 
-      if (!placedAny || bestFilled < maxPossibleFilled) {
+      // Only explore NONE_VAL when no hero could be placed or after finding a near-full solution
+      if (!placedAny || bestFilled < 0) {
+        assign[sm][st] = NONE_VAL;
+        backtrack(idx + 1);
+        assign[sm][st] = null;
+      } else if (bestFilled >= maxPossibleFilled - 1 && steps < 120000) {
         assign[sm][st] = NONE_VAL;
         backtrack(idx + 1);
         assign[sm][st] = null;
