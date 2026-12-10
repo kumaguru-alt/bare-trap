@@ -222,8 +222,8 @@ try {
       if (a.poolLen === 0 && b.poolLen > 0) return 1;
       if (a.poolLen > 0 && b.poolLen === 0) return -1;
       if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
-      if (a.m !== b.m) return a.m - b.m;
-      return a.t - b.t;
+      if (a.t !== b.t) return a.t - b.t;
+      return a.m - b.m;
     });
 
     for (var sIdx = 0; sIdx < slots.length; sIdx++) {
@@ -235,28 +235,22 @@ try {
         gs[rm].planMap[sl.k] = NONE_VAL;
         continue;
       }
-      var pick = "";
-      for (var i1 = 0; i1 < pList.length; i1++) {
-        var h1 = pList[i1];
-        if (!usedByRider[rm][h1] && !usedInTarget[rt][h1]) { pick = h1; break; }
-      }
-      if (!pick) {
-        for (var i2 = 0; i2 < pList.length; i2++) {
-          var h2 = pList[i2];
-          if (!usedByRider[rm][h2]) { pick = h2; break; }
+      var bestH = pList[0];
+      var bestCost = 999999;
+      for (var ci = 0; ci < pList.length; ci++) {
+        var cand = pList[ci];
+        var riderC = usedByRider[rm][cand] || 0;
+        var targetC = usedInTarget[rt][cand] || 0;
+        var cost = riderC * 100 + targetC * 10 + ci;
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestH = cand;
         }
       }
-      if (!pick) {
-        for (var i3 = 0; i3 < pList.length; i3++) {
-          var h3 = pList[i3];
-          if (!usedInTarget[rt][h3]) { pick = h3; break; }
-        }
-      }
-      if (!pick) pick = pList[0];
 
-      gs[rm].planMap[sl.k] = pick;
-      usedByRider[rm][pick] = (usedByRider[rm][pick] || 0) + 1;
-      usedInTarget[rt][pick] = (usedInTarget[rt][pick] || 0) + 1;
+      gs[rm].planMap[sl.k] = bestH;
+      usedByRider[rm][bestH] = (usedByRider[rm][bestH] || 0) + 1;
+      usedInTarget[rt][bestH] = (usedInTarget[rt][bestH] || 0) + 1;
     }
   }
 
