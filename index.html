@@ -28,11 +28,18 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 </style>
 </head>
 <body>
-<div class="wrap" id="root"></div>
+<div class="wrap" id="root">
+  <h2 style="margin:0">&#x718A;&#x7F60;&#x82F1;&#x96C4; &#x5165;&#x529B;&#x8868;</h2>
+  <div class="box" id="bootBox">JS &#x8D77;&#x52D5;&#x4E2D;...</div>
+</div>
 <script>
+window.onerror = function(m, u, l){
+  var b = document.getElementById("bootBox") || document.getElementById("root");
+  if (b) b.innerHTML = "ERR: " + String(m) + " (" + String(l) + ")";
+};
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v24";
+  var SK = "kumawana_v25";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -346,22 +353,14 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 
   function makeText(){
     var sh = db[cur] || db[0];
+    var p = calc(sh);
     var lines = [];
     lines.push("[" + sh.name + "]");
-    for (var gi = 0; gi < sh.groups.length; gi++) {
-      var g = sh.groups[gi];
-      lines.push(T_LEADER + ": " + (tr(g.leader) || T_UNINPUT));
-      lines.push("  " + T_LEADER + T_HERO + ": " + (joinNonEmpty(g.heroes, " / ") || T_UNINPUT));
-      lines.push("  " + T_RIDER_HERO + ": " + (joinNonEmpty(g.riders, " / ") || T_NONE));
-    }
-    var p = calc(sh);
-    lines.push("");
-    lines.push("[" + T_RIDER + "]");
     for (var ri = 0; ri < p.names.length; ri++) {
       lines.push(p.names[ri]);
       var listR = p.byR[ri];
       for (var k = 0; k < listR.length; k++) {
-        lines.push("  " + listR[k].who + " -> " + listR[k].hero + (listR[k].dup ? " (" + T_DUP + ")" : ""));
+        lines.push("  " + listR[k].who + " : " + listR[k].hero + (listR[k].dup ? " (" + T_DUP + ")" : ""));
       }
     }
     return lines.join("\n");
@@ -523,4 +522,21 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         try { box.focus(); box.select(); } catch(e){}
       }
       try {
-        if (navigator.clipboard
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function(){
+            setStatus("\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+          }, function(){
+            setStatus("\u6B04\u304B\u3089\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044");
+          });
+        }
+      } catch(e){}
+    }
+  };
+  window.__pull = function(){ pull(false); };
+
+  draw();
+  pull(true);
+})();
+</script>
+</body>
+</html>
