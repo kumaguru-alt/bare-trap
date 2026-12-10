@@ -29,14 +29,10 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <body>
 <div class="wrap" id="root">
   <h2 style="margin:0">&#x718A;&#x7F60;&#x82F1;&#x96C4; &#x5165;&#x529B;&#x8868;</h2>
-  <div class="box" id="bootBox">JS &#x8D77;&#x52D5;&#x4E2D;...</div>
+  <div class="box" id="bootBox">Loading...</div>
 </div>
 <script>
-window.onerror = function(m, u, l){
-  var b = document.getElementById("bootBox") || document.getElementById("root");
-  if (b) b.innerHTML = "ERR: " + String(m) + " (" + String(l) + ")";
-};
-(function(){
+try {
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -72,9 +68,6 @@ window.onerror = function(m, u, l){
   }
   function tr(v){
     return String(v == null ? "" : v).trim();
-  }
-  function hasOwn(obj, key){
-    return Boolean(obj && Object.prototype.hasOwnProperty.call(obj, key));
   }
   function indexOfVal(arr, val){
     for (var i = 0; i < arr.length; i++) {
@@ -126,7 +119,7 @@ window.onerror = function(m, u, l){
         if (t === m) continue;
         var key = m + "_" + t;
         var mp = gs[m] && gs[m].manualPlan;
-        if (hasOwn(mp, String(t))) {
+        if (mp && mp[String(t)] !== undefined) {
           var mv = mp[String(t)];
           assignMap[key] = mv;
           if (mv && mv !== NONE_VAL) {
@@ -395,7 +388,10 @@ window.onerror = function(m, u, l){
   };
 
   draw();
-})();
+} catch(err) {
+  var b = document.getElementById("bootBox") || document.getElementById("root");
+  if (b) b.innerHTML = "ERR: " + (err && err.message ? err.message : String(err));
+}
 </script>
 </body>
 </html>
