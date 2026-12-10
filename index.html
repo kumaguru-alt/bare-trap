@@ -54,17 +54,10 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
   <div class="box"><div class="subtxt">起動しています...</div></div>
 </div>
 <script>
-window.onerror = function(msg, url, line){
-  var el = document.getElementById("app");
-  if (el) {
-    el.innerHTML = '<h1>熊罠 英雄入力＆6編成</h1><div class="box"><div class="warn">JSエラー: ' + String(msg) + ' (行:' + String(line) + ')</div></div>';
-  }
-  return false;
-};
-
 var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-var KEY = "kuma_6squad_hero_v16";
+var KEY = "kuma_6squad_hero_v18";
 var RIDE_ONLY = {"ジェシー":1,"ジャセル":1,"ソユン":1};
+var TROOP_SLOTS = ["盾兵","槍兵","弓兵"];
 var HEROES = [
   ["ジェシー","槍兵","乗り専用・与ダメUP",98],
   ["ジャセル","弓兵","乗り専用・与ダメUP",98],
@@ -96,7 +89,11 @@ var HEROES = [
 ];
 var ALIAS = {"ヘクター":"ヘクトー","アフモス":"アクモス","モリー":"ミア","リン":"リンセツ","ブラッドリー":"ブレッドリー"};
 var BASE_MAP = {};
-for (var b = 0; b < HEROES.length; b++) BASE_MAP[HEROES[b][0]] = 1;
+var HERO_TYPE = {};
+for (var b = 0; b < HEROES.length; b++) {
+  BASE_MAP[HEROES[b][0]] = 1;
+  HERO_TYPE[HEROES[b][0]] = HEROES[b][1];
+}
 
 function tr(s){ return s == null ? "" : String(s).replace(/^\s+|\s+$/g,""); }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -153,7 +150,7 @@ function normPlayer(raw){
 var state = {tab:"input",pIdx:0,ownedOnly:0,showText:0,status:"",customDraft:"",players:[makePlayer("プレイヤー1")]};
 
 function loadLocal(){
-  var keys = [KEY,"kuma_6squad_hero_v15","kuma_6squad_hero_v14","kuma_6squad_hero_v13","kuma_6squad_hero_v12","kuma_6squad_hero_v11","kuma_6squad_hero_v10","kuma_6squad_hero_v9","kuma_6squad_hero_v8","kuma_6squad_hero_v7","kuma_6squad_hero_v6","kuma_6squad_hero_v5","kuma_6squad_hero_v4","kuma_6squad_hero_db_v3"];
+  var keys = [KEY,"kuma_6squad_hero_v17","kuma_6squad_hero_v16","kuma_6squad_hero_v15","kuma_6squad_hero_v14","kuma_6squad_hero_v13","kuma_6squad_hero_v12","kuma_6squad_hero_v11","kuma_6squad_hero_v10","kuma_6squad_hero_v9","kuma_6squad_hero_v8","kuma_6squad_hero_v7","kuma_6squad_hero_v6","kuma_6squad_hero_v5","kuma_6squad_hero_v4","kuma_6squad_hero_db_v3"];
   for (var i=0;i<keys.length;i++) {
     try {
       if (typeof localStorage === "undefined") break;
@@ -234,28 +231,48 @@ function getOwned(p){
   return out;
 }
 
-function pickOne(list,used){
-  for (var i=0;i<list.length;i++) { var n=list[i].name; if (!used[n]) { used[n]=1; return n; } }
+function pickByType(list, used, reqType){
+  for (var i=0;i<list.length;i++) {
+    var h = list[i];
+    if (!used[h.name] && h.type === reqType) {
+      used[h.name] = 1;
+      return h.name;
+    }
+  }
   return "";
 }
 
 function makePlan(p){
   var owned = getOwned(p), used = {};
+
+  // 1. Rally 1: fixed troop types [盾兵, 槍兵, 弓兵], excluding ride-only
   var rc = []; for (var o=0;o<owned.length;o++) if (!owned[o].rideOnly) rc.push(owned[o]);
   rc.sort(function(a,b){return b.rallySc-a.rallySc;});
-  var rally = ["","",""], ut = {};
-  for (var tp=0;tp<3;tp++) for (var r1=0;r1<rc.length;r1++) {
-    var c1 = rc[r1];
-    if (!used[c1.name] && (c1.type==="盾兵"||c1.type==="槍兵"||c1.type==="弓兵") && !ut[c1.type]) { rally[tp]=c1.name; used[c1.name]=1; ut[c1.type]=1; break; }
-  }
-  for (var f=0;f<3;f++) if (!rally[f]) for (var r2=0;r2<rc.length;r2++) { var c2=rc[r2]; if (!used[c2.name]) { rally[f]=c2.name; used[c2.name]=1; break; } }
+  var rally = ["","",""];
+  for (var t=0;t<3;t++) rally[t] = pickByType(rc, used, TROOP_SLOTS[t]);
 
-  var j1s = owned.slice(0).sort(function(a,b){return b.joinSc-a.joinSc;});
+  // 2. Joiners 1..5: each squad has fixed troop types [盾兵, 槍兵, 弓兵], ride priority first
+  var joinSorted = owned.slice(0).sort(function(a,b){return b.joinSc-a.joinSc;});
   var joiners = [];
-  for (var j=0;j<5;j++) joiners.push({name:"参加者"+(j+1),heroes:[pickOne(j1s,used),"",""]});
+  for (var j=0;j<5;j++) joiners.push({name:"参加者"+(j+1),heroes:["","",""]});
 
-  var subs = owned.slice(0).sort(function(a,b){return b.subSc-a.subSc;});
-  for (var sl=1;sl<=2;sl++) for (var k=0;k<5;k++) joiners[k].heroes[sl] = pickOne(subs,used);
+  // First pass: assign best ride/join hero per troop type across the 5 squads
+  for (var t1=0;t1<3;t1++) {
+    for (var j1=0;j1<5;j1++) {
+      joiners[j1].heroes[t1] = pickByType(joinSorted, used, TROOP_SLOTS[t1]);
+    }
+  }
+
+  // Second pass: fill any remaining empty troop slots per squad from remaining owned heroes of that troop type
+  var subSorted = owned.slice(0).sort(function(a,b){return b.subSc-a.subSc;});
+  for (var t2=0;t2<3;t2++) {
+    for (var j2=0;j2<5;j2++) {
+      if (!joiners[j2].heroes[t2]) {
+        joiners[j2].heroes[t2] = pickByType(subSorted, used, TROOP_SLOTS[t2]);
+      }
+    }
+  }
+
   return {leader:tr(p.name)||"集結主",rally:rally,joiners:joiners};
 }
 
@@ -269,26 +286,27 @@ function ensurePlan(p,force){
 
 function makeText(p){
   var pl = ensurePlan(p,0), lines = ["【熊罠6編成："+(tr(p.name)||"プレイヤー")+"】"];
-  lines.push("■ 集結1（"+(tr(pl.leader)||"集結主")+"）");
-  lines.push("  ・英雄1: "+(pl.rally[0]||"未設定"));
-  lines.push("  ・英雄2: "+(pl.rally[1]||"未設定"));
-  lines.push("  ・英雄3: "+(pl.rally[2]||"未設定"));
-  lines.push("■ 参加編成（5枠・各3人）");
+  lines.push("■ 集結1（"+(tr(pl.leader)||"集結主")+"・盾/槍/弓 各1）");
+  lines.push("  ・盾兵: "+(pl.rally[0]||"未設定"));
+  lines.push("  ・槍兵: "+(pl.rally[1]||"未設定"));
+  lines.push("  ・弓兵: "+(pl.rally[2]||"未設定"));
+  lines.push("■ 参加編成（5枠・盾/槍/弓 各1）");
   for (var i=0;i<5;i++) {
     var jx = pl.joiners[i];
-    lines.push("  "+(i+1)+". "+(tr(jx.name)||("参加者"+(i+1)))+" ： 第1 "+(jx.heroes[0]||"未設定")+" / 第2 "+(jx.heroes[1]||"未設定")+" / 第3 "+(jx.heroes[2]||"未設定"));
+    lines.push("  "+(i+1)+". "+(tr(jx.name)||("参加者"+(i+1)))+" ： 盾 "+(jx.heroes[0]||"未設定")+" / 槍 "+(jx.heroes[1]||"未設定")+" / 弓 "+(jx.heroes[2]||"未設定"));
   }
   return lines.join("\n");
 }
 
-function selHtml(cur,owned,used,role,idx,slot){
+function selByTroop(cur,owned,used,role,idx,slot,reqType){
   var opts = ['<option value=""'+(!cur?" selected":"")+'>未設定</option>'], hasCur = !cur;
   for (var i=0;i<owned.length;i++) {
     var h = owned[i], isSel = (h.name===cur);
+    if (h.type !== reqType && !isSel) continue;
     if (role==="rally" && h.rideOnly && !isSel) continue;
     if (!isSel && used[h.name]) continue;
     if (isSel) hasCur = 1;
-    var suf = h.rideOnly ? "（乗り専用 / スキル"+h.skill1+"）" : "（★"+h.stars+" / スキル"+h.skill1+"）";
+    var suf = h.rideOnly ? ("（乗り専用/スキル"+h.skill1+"）") : ("（★"+h.stars+"/スキル"+h.skill1+"）");
     opts.push('<option value="'+esc(h.name)+'"'+(isSel?" selected":"")+'>'+esc(h.name+suf)+'</option>');
   }
   if (!hasCur && cur) opts.splice(1,0,'<option value="'+esc(cur)+'" selected>'+esc(cur)+'</option>');
@@ -305,7 +323,7 @@ function renderInput(p){
   if (p.hidden && p.hidden.length>0) h += '<button type="button" class="sub" data-act="restoreH">削除済みを戻す('+p.hidden.length+')</button>';
   h += '<button type="button" class="'+(state.ownedOnly?"on":"")+'" data-act="filter">'+(state.ownedOnly?"所持のみ表示中":"所持のみ絞り込み")+'</button></div></div>';
   h += '<div class="row"><input class="in" style="flex:1" id="cDraft" placeholder="一覧にない英雄名を追加" value="'+esc(state.customDraft)+'"><button type="button" class="sub" data-act="addC">+ 追加</button></div>';
-  h += '<div class="subtxt">※ ジェシー・ジャセル・ソユンは参加編成の第1英雄優先として扱われ、集結1からは除外されます。</div>';
+  h += '<div class="subtxt">※ 各編成は「盾兵・槍兵・弓兵」各1人ずつ固定です。ジェシー・ジャセル・ソユンは参加編成優先（集結1除外）で配置されます。</div>';
 
   for (var k=0;k<all.length;k++) {
     var item = all[k], st = p.hmap[item.name]||makeH(0,0,0);
@@ -327,20 +345,19 @@ function renderPlan(p){
   for (var i=0;i<3;i++) if (pl.rally[i]) used[pl.rally[i]]=1;
   for (var j=0;j<5;j++) for (var s=0;s<3;s++) if (pl.joiners[j].heroes[s]) used[pl.joiners[j].heroes[s]]=1;
 
-  var h = '<div class="row" style="justify-content:space-between"><span class="subtxt">所持 '+owned.length+'人から重複なしで提案</span><button type="button" class="sub" data-act="replan">自動再編成</button></div>';
+  var h = '<div class="row" style="justify-content:space-between"><span class="subtxt">所持 '+owned.length+'人から盾・槍・弓 各1人で編成</span><button type="button" class="sub" data-act="replan">自動再編成</button></div>';
   if (!owned.length) h += '<div class="box"><div class="warn">「1. 英雄入力」で所持英雄にチェックを入れてください。</div></div>';
 
-  h += '<div class="scard rally"><div class="shdr"><span class="badge">集結 1</span><span class="subtxt">乗り専用（ジェシー/ジャセル/ソユン）除外</span></div>';
+  h += '<div class="scard rally"><div class="shdr"><span class="badge">集結 1</span><span class="subtxt">盾・槍・弓 各1人（乗り専用除外）</span></div>';
   h += '<div class="srow"><span class="srole">乗り手</span><input class="in" id="plLeader" style="max-width:240px;padding:6px 9px" value="'+esc(pl.leader)+'" placeholder="乗り手名"></div>';
-  for (var r=0;r<3;r++) h += '<div class="srow"><span class="srole">英雄 '+(r+1)+'</span>'+selHtml(pl.rally[r],owned,used,"rally",r)+'</div>';
+  for (var r=0;r<3;r++) h += '<div class="srow"><span class="srole">'+TROOP_SLOTS[r]+'</span>'+selByTroop(pl.rally[r],owned,used,"rally",r,null,TROOP_SLOTS[r])+'</div>';
   h += '</div>';
 
-  var rls = ["第1英雄","第2英雄","第3英雄"];
   for (var n=0;n<5;n++) {
     var jx = pl.joiners[n];
-    h += '<div class="scard"><div class="shdr"><span class="badge join">参加編成 '+(n+1)+'</span><span class="subtxt">3人編成（重複なし）</span></div>';
+    h += '<div class="scard"><div class="shdr"><span class="badge join">参加編成 '+(n+1)+'</span><span class="subtxt">盾・槍・弓 各1人（重複なし）</span></div>';
     h += '<div class="srow"><span class="srole">参加枠 '+(n+1)+'</span><input class="in js-jname" data-idx="'+n+'" style="max-width:240px;padding:6px 9px" value="'+esc(jx.name)+'" placeholder="参加者'+(n+1)+'"></div>';
-    for (var m=0;m<3;m++) h += '<div class="srow"><span class="srole">'+rls[m]+'</span>'+selHtml(jx.heroes[m],owned,used,"joiner",n,m)+'</div>';
+    for (var m=0;m<3;m++) h += '<div class="srow"><span class="srole">'+TROOP_SLOTS[m]+'</span>'+selByTroop(jx.heroes[m],owned,used,"joiner",n,m,TROOP_SLOTS[m])+'</div>';
     h += '</div>';
   }
   return h;
@@ -440,7 +457,8 @@ if (appEl) {
   appEl.addEventListener("input",function(e){ if(e.target && e.target.id==="cDraft") state.customDraft=e.target.value; });
 }
 
-try { loadLocal(); render(); } catch(e){}
+try { loadLocal(); } catch(e){}
+render();
 </script>
 </body>
 </html>
