@@ -530,7 +530,9 @@ try {
         var cleanVal = isNone ? NONE_VAL : heroVal;
         var displayHero = isNone ? T_NONE : cleanVal;
         var isDup = Boolean(!isNone && (riderHeroCount[m3][cleanVal] > 1 || targetHeroCount[t3][cleanVal] > 1));
-        byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
+        if (byT[t3].length < MAX_SLOTS_PER_TARGET) {
+          byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
+        }
         byR[m3].push({ m: m3, t: t3, who: names[t3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
       }
     }
