@@ -23,7 +23,6 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
 select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inherit;font-weight:700;background:#fff;color:#1d2633}
 .warn-txt{font-size:12px;color:#b4433a;font-weight:700}
 .none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
-.msg{font-size:12px;color:#5c6678}
 .copy-area{width:100%;min-height:160px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fbfcfe;box-sizing:border-box}
 </style>
 </head>
@@ -38,16 +37,12 @@ window.onerror = function(m, u, l){
   if (b) b.innerHTML = "ERR: " + String(m) + " (" + String(l) + ")";
 };
 (function(){
-  var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v25";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
-  var statusText = "";
   var showTextBox = false;
-  var syncTimer = null;
-  var memStore = null;
+  var copyMsg = "";
 
   var T_KUMA = "\u718A\u7F60";
   var T_LEADER = "\u96C6\u7D50\u4E3B";
@@ -65,57 +60,8 @@ window.onerror = function(m, u, l){
   function makeSheet(idx){
     return { name: T_KUMA + (idx + 1), groups: [makeGroup()] };
   }
-  function cloneDef(){
-    return [makeSheet(0), makeSheet(1)];
-  }
 
-  function fix(raw){
-    try {
-      if (!raw || typeof raw.length !== "number" || raw.length === 0) return cloneDef();
-      var out = [];
-      for (var i = 0; i < raw.length; i++) {
-        var s = raw[i];
-        var gsRaw = (s && s.groups && typeof s.groups.length === "number" && s.groups.length > 0) ? s.groups : [makeGroup()];
-        var gs = [];
-        for (var j = 0; j < gsRaw.length; j++) {
-          var g = gsRaw[j];
-          var hs = [];
-          for (var h = 0; h < 3; h++) {
-            hs.push((g && g.heroes && g.heroes[h]) ? String(g.heroes[h]) : "");
-          }
-          var rs = [];
-          for (var r = 0; r < 5; r++) {
-            rs.push((g && g.riders && g.riders[r]) ? String(g.riders[r]) : "");
-          }
-          var mp = (g && g.manualPlan && typeof g.manualPlan === "object") ? g.manualPlan : {};
-          gs.push({ leader: (g && g.leader) ? String(g.leader) : "", heroes: hs, riders: rs, manualPlan: mp });
-        }
-        out.push({ name: (s && s.name) ? String(s.name) : (T_KUMA + (i + 1)), groups: gs });
-      }
-      return out.length ? out : cloneDef();
-    } catch(e){
-      return cloneDef();
-    }
-  }
-
-  function readStorage(){
-    try {
-      if (window.localStorage) {
-        var sv = window.localStorage.getItem(SK);
-        if (sv) return fix(JSON.parse(sv));
-      }
-    } catch(e){}
-    return memStore ? fix(memStore) : cloneDef();
-  }
-
-  function writeStorage(val){
-    try { memStore = fix(val); } catch(e){}
-    try {
-      if (window.localStorage) window.localStorage.setItem(SK, JSON.stringify(val));
-    } catch(e){}
-  }
-
-  var db = readStorage();
+  var db = [makeSheet(0), makeSheet(1)];
 
   function esc(v){
     return String(v == null ? "" : v)
@@ -148,93 +94,6 @@ window.onerror = function(m, u, l){
       if (v) out.push(v);
     }
     return out.join(sep);
-  }
-
-  function setStatus(text){
-    statusText = text;
-    try {
-      var el = document.getElementById("statusMsg");
-      if (el) el.textContent = statusText;
-    } catch(e){}
-  }
-
-  function pushToGas(){
-    writeStorage(db);
-    if (!GAS || typeof fetch === "undefined") {
-      setStatus("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
-      return;
-    }
-    setStatus("\u5171\u6709\u4FDD\u5B58\u4E2D...");
-    try {
-      fetch(GAS, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ data: db })
-      }).then(function(){
-        setStatus("\u5171\u6709\u30C7\u30FC\u30BF\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F");
-      }, function(){
-        setStatus("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
-      });
-    } catch(e){
-      setStatus("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
-    }
-  }
-
-  function save(sync, redraw){
-    writeStorage(db);
-    if (redraw) draw();
-    if (syncTimer) clearTimeout(syncTimer);
-    if (sync && GAS) {
-      syncTimer = setTimeout(pushToGas, 250);
-    } else {
-      setStatus("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
-    }
-  }
-
-  function pull(silent){
-    if (!GAS || typeof fetch === "undefined") {
-      if (!silent) setStatus("\u901A\u4FE1\u306B\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093");
-      return;
-    }
-    if (!silent) setStatus("\u6700\u65B0\u3092\u53D6\u5F97\u4E2D...");
-    try {
-      var done = false;
-      var guard = setTimeout(function(){
-        if (!done) {
-          done = true;
-          if (!silent) setStatus("\u53D6\u5F97\u304C\u30BF\u30A4\u30E0\u30A2\u30A6\u30C8\u3057\u307E\u3057\u305F");
-        }
-      }, 6000);
-
-      fetch(GAS + "?t=" + new Date().getTime())
-        .then(function(r){
-          if (!r || !r.ok) throw new Error("HTTP");
-          return r.text();
-        })
-        .then(function(txt){
-          if (done) return;
-          done = true;
-          clearTimeout(guard);
-          var j = JSON.parse(txt);
-          if (j && j.ok && j.data && typeof j.data.length === "number" && j.data.length > 0) {
-            db = fix(j.data);
-            if (cur >= db.length) cur = 0;
-            writeStorage(db);
-            draw();
-            setStatus(silent ? "" : "\u6700\u65B0\u3092\u53CD\u6620\u3057\u307E\u3057\u305F");
-          } else {
-            if (!silent) setStatus("\u5171\u6709\u30C7\u30FC\u30BF\u306F\u307E\u3060\u7A7A\u3067\u3059");
-          }
-        }, function(){
-          if (done) return;
-          done = true;
-          clearTimeout(guard);
-          if (!silent) setStatus("\u53D6\u5F97\u306B\u5931\u6557\u3057\u307E\u3057\u305F");
-        });
-    } catch(e){
-      if (!silent) setStatus("\u53D6\u5F97\u306B\u5931\u6557\u3057\u307E\u3057\u305F");
-    }
   }
 
   function calc(sh){
@@ -392,8 +251,7 @@ window.onerror = function(m, u, l){
     h += '<button type="button" class="' + (view === "list" ? "on" : "") + '" onclick="window.__setView(\'list\')">\u4E00\u89A7</button>';
     h += '<button type="button" class="' + (view === "plan" ? "on" : "") + '" onclick="window.__setView(\'plan\')">\u7DE8\u6210</button>';
     h += '<button type="button" onclick="window.__textBtn()">\u30C6\u30AD\u30B9\u30C8\u5316</button>';
-    h += '<button type="button" onclick="window.__pull()">\u6700\u65B0\u3092\u53D6\u5F97</button>';
-    h += '<span class="msg" id="statusMsg">' + esc(statusText) + '</span>';
+    if (copyMsg) h += '<span class="lbl">' + esc(copyMsg) + '</span>';
     h += '</div>';
 
     if (showTextBox) {
@@ -489,32 +347,33 @@ window.onerror = function(m, u, l){
     root.innerHTML = h;
   }
 
-  window.__setView = function(v){ view = v; draw(); };
+  window.__setView = function(v){ view = v; copyMsg = ""; draw(); };
   window.__setSheet = function(i){ cur = i; draw(); };
-  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
-  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
-  window.__addGroup = function(){ db[cur].groups.push(makeGroup()); save(true, true); };
-  window.__delGroup = function(gi){ if (db[cur].groups.length > 1) { db[cur].groups.splice(gi, 1); save(true, true); } };
-  window.__renameSheet = function(v){ db[cur].name = v; save(true, true); };
-  window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
-  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
-  window.__rider = function(gi, ri, v){ db[cur].groups[gi].riders[ri] = v; save(true, false); };
+  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; draw(); };
+  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; draw(); } };
+  window.__addGroup = function(){ db[cur].groups.push(makeGroup()); draw(); };
+  window.__delGroup = function(gi){ if (db[cur].groups.length > 1) { db[cur].groups.splice(gi, 1); draw(); } };
+  window.__renameSheet = function(v){ db[cur].name = v; draw(); };
+  window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; };
+  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; };
+  window.__rider = function(gi, ri, v){ db[cur].groups[gi].riders[ri] = v; };
   window.__setManual = function(m, t, val){
     if (!db[cur] || !db[cur].groups[m]) return;
     if (!db[cur].groups[m].manualPlan) db[cur].groups[m].manualPlan = {};
     db[cur].groups[m].manualPlan[String(t)] = val;
-    save(true, true);
+    draw();
   };
   window.__resetAuto = function(){
     if (!db[cur]) return;
     for (var i = 0; i < db[cur].groups.length; i++) {
       db[cur].groups[i].manualPlan = {};
     }
-    save(true, true);
+    draw();
   };
   window.__textBtn = function(){
     var txt = makeText();
     showTextBox = !showTextBox;
+    copyMsg = "";
     draw();
     if (showTextBox) {
       var box = document.getElementById("plainTextBox");
@@ -524,18 +383,18 @@ window.onerror = function(m, u, l){
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(txt).then(function(){
-            setStatus("\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+            copyMsg = "\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F";
+            draw();
           }, function(){
-            setStatus("\u6B04\u304B\u3089\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044");
+            copyMsg = "\u6B04\u304B\u3089\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044";
+            draw();
           });
         }
       } catch(e){}
     }
   };
-  window.__pull = function(){ pull(false); };
 
   draw();
-  pull(true);
 })();
 </script>
 </body>
