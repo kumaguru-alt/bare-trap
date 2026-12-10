@@ -177,6 +177,64 @@ try {
     }
   }
 
+  function pickNonDupHeroForRider(pool, targetIndices, lockedMap, m){
+    var count = targetIndices.length;
+    var used = {};
+    var i;
+    for (i = 0; i < count; i++) {
+      var tFixed = targetIndices[i];
+      var fv = lockedMap[String(tFixed)];
+      if (fv && fv !== NONE_VAL) {
+        used[fv] = (used[fv] || 0) + 1;
+      }
+    }
+
+    function dfs(idx, curUsed){
+      if (idx === count) {
+        return { dupCount: 0, picks: [] };
+      }
+      var tIdx = targetIndices[idx];
+      var kStr = String(tIdx);
+      if (lockedMap[kStr] !== undefined) {
+        var nextFixed = dfs(idx + 1, curUsed);
+        nextFixed.picks.unshift(lockedMap[kStr]);
+        return nextFixed;
+      }
+
+      var best = null;
+      var cands = pool.slice(0);
+      cands.push(NONE_VAL);
+      for (var ci = 0; ci < cands.length; ci++) {
+        var h = cands[ci];
+        var addedDup = 0;
+        if (h !== NONE_VAL) {
+          if (curUsed[h]) addedDup = 1;
+          curUsed[h] = (curUsed[h] || 0) + 1;
+        }
+        var sub = dfs(idx + 1, curUsed);
+        var totalDup = addedDup + sub.dupCount;
+        if (h === NONE_VAL && pool.length > 0) {
+          totalDup += 100;
+        }
+        if (!best || totalDup < best.dupCount) {
+          var arrCopy = sub.picks.slice(0);
+          arrCopy.unshift(h);
+          best = { dupCount: totalDup, picks: arrCopy };
+        }
+        if (h !== NONE_VAL) {
+          curUsed[h] -= 1;
+          if (curUsed[h] <= 0) delete curUsed[h];
+        }
+        if (best && best.dupCount === 0 && h !== NONE_VAL) {
+          break;
+        }
+      }
+      return best || { dupCount: 999, picks: [] };
+    }
+
+    return dfs(0, used).picks;
+  }
+
   function ensurePlan(sh, forceReset){
     var gs = sh.groups;
     var n = gs.length;
@@ -198,65 +256,29 @@ try {
       pools.push(pool);
     }
 
-    var usedInTarget = makeArray(n, function(){ return {}; });
-    var usedByRider = makeArray(n, function(){ return {}; });
-    var slots = [];
-
     for (var m = 0; m < n; m++) {
+      var targets = [];
+      var locked = {};
+      var hasUnset = false;
       for (var t = 0; t < n; t++) {
         if (t === m) continue;
+        targets.push(t);
         var k = String(t);
-        var curVal = gs[m].planMap[k];
-        if (curVal !== undefined) {
-          if (curVal && curVal !== NONE_VAL) {
-            usedInTarget[t][curVal] = true;
-            usedByRider[m][curVal] = true;
-          }
+        if (gs[m].planMap[k] !== undefined) {
+          locked[k] = gs[m].planMap[k];
         } else {
-          slots.push({ m: m, t: t, k: k, poolLen: pools[m].length });
+          hasUnset = true;
         }
       }
-    }
+      if (!hasUnset && !forceReset) continue;
 
-    slots.sort(function(a, b){
-      if (a.poolLen === 0 && b.poolLen > 0) return 1;
-      if (a.poolLen > 0 && b.poolLen === 0) return -1;
-      if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
-      if (a.m !== b.m) return a.m - b.m;
-      return a.t - b.t;
-    });
-
-    for (var sIdx = 0; sIdx < slots.length; sIdx++) {
-      var sl = slots[sIdx];
-      var rm = sl.m;
-      var rt = sl.t;
-      var pList = pools[rm];
-      if (!pList || pList.length === 0) {
-        gs[rm].planMap[sl.k] = NONE_VAL;
-        continue;
-      }
-      var pick = "";
-      for (var i1 = 0; i1 < pList.length; i1++) {
-        var h1 = pList[i1];
-        if (!usedByRider[rm][h1] && !usedInTarget[rt][h1]) { pick = h1; break; }
-      }
-      if (!pick) {
-        for (var i2 = 0; i2 < pList.length; i2++) {
-          var h2 = pList[i2];
-          if (!usedInTarget[rt][h2]) { pick = h2; break; }
+      var picks = pickNonDupHeroForRider(pools[m], targets, locked, m);
+      for (var idx = 0; idx < targets.length; idx++) {
+        var tk = String(targets[idx]);
+        if (gs[m].planMap[tk] === undefined) {
+          gs[m].planMap[tk] = picks[idx] || NONE_VAL;
         }
       }
-      if (!pick) {
-        for (var i3 = 0; i3 < pList.length; i3++) {
-          var h3 = pList[i3];
-          if (!usedByRider[rm][h3]) { pick = h3; break; }
-        }
-      }
-      if (!pick) pick = pList[0];
-
-      gs[rm].planMap[sl.k] = pick;
-      usedByRider[rm][pick] = true;
-      usedInTarget[rt][pick] = true;
     }
   }
 
@@ -282,14 +304,12 @@ try {
     }
 
     var riderHeroCount = makeArray(n, function(){ return {}; });
-    var targetHeroCount = makeArray(n, function(){ return {}; });
     for (var m2 = 0; m2 < n; m2++) {
       for (var t2 = 0; t2 < n; t2++) {
         if (m2 === t2) continue;
         var h = gs[m2].planMap[String(t2)];
         if (h && h !== NONE_VAL) {
           riderHeroCount[m2][h] = (riderHeroCount[m2][h] || 0) + 1;
-          targetHeroCount[t2][h] = (targetHeroCount[t2][h] || 0) + 1;
         }
       }
     }
@@ -303,7 +323,7 @@ try {
         var isNone = (heroVal === NONE_VAL || !tr(heroVal));
         var cleanVal = isNone ? NONE_VAL : heroVal;
         var displayHero = isNone ? T_NONE : cleanVal;
-        var isDup = Boolean(!isNone && (riderHeroCount[m3][cleanVal] > 1 || targetHeroCount[t3][cleanVal] > 1));
+        var isDup = Boolean(!isNone && riderHeroCount[m3][cleanVal] > 1);
         byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
         byR[m3].push({ m: m3, t: t3, who: names[t3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
       }
