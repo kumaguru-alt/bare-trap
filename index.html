@@ -45,9 +45,8 @@ try {
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
   var LS_KEY = "kuma_hero_plan_db_v2";
   var NONE_VAL = "__NONE__";
-  var MAX_HEROES_PER_TARGET = 4;
-  var MAX_RIDERS_PER_GROUP = 5;
-  var MAX_SAME_HERO_PER_RIDER = 5;
+  var MAX_SLOTS_PER_TARGET = 4;
+  var MAX_SLOTS_PER_RIDER = 5;
 
   var root = document.getElementById("root");
   var view = "edit";
@@ -122,14 +121,6 @@ try {
     return out.join(sep);
   }
 
-  function hasBlankRiderSlot(g){
-    if (!g || !g.riders) return true;
-    for (var i = 0; i < MAX_RIDERS_PER_GROUP; i++) {
-      if (!tr(g.riders[i])) return true;
-    }
-    return false;
-  }
-
   function normalizeGroup(g, keepEmptyRiders){
     var base = makeGroup();
     if (!g || typeof g !== "object") return base;
@@ -139,7 +130,7 @@ try {
     }
     if (g.riders && typeof g.riders.length === "number") {
       var hasAnyRider = false;
-      for (var r = 0; r < MAX_RIDERS_PER_GROUP; r++) {
+      for (var r = 0; r < MAX_SLOTS_PER_RIDER; r++) {
         var rv = tr(g.riders[r] || "");
         if (rv) hasAnyRider = true;
         base.riders[r] = rv;
@@ -344,13 +335,11 @@ try {
     var gs = sh.groups;
     var n = gs.length;
     var pools = [];
-    var hasBlank = [];
     for (var gi = 0; gi < n; gi++) {
       var g = gs[gi];
       if (!g.planMap || typeof g.planMap !== "object" || forceReset) {
         g.planMap = {};
       }
-      hasBlank.push(hasBlankRiderSlot(g));
       var seen = {};
       var pool = [];
       for (var ri = 0; ri < g.riders.length; ri++) {
@@ -363,8 +352,10 @@ try {
       pools.push(pool);
     }
 
-    var usedByRider = makeArray(n, function(){ return {}; });
-    var usedInTarget = makeArray(n, function(){ return {}; });
+    var riderActiveCount = makeArray(n, function(){ return 0; });
+    var targetActiveCount = makeArray(n, function(){ return 0; });
+    var riderHeroCount = makeArray(n, function(){ return {}; });
+    var targetHeroCount = makeArray(n, function(){ return {}; });
     var slots = [];
 
     for (var m = 0; m < n; m++) {
@@ -374,39 +365,41 @@ try {
         var curVal = gs[m].planMap[k];
         if (curVal !== undefined) {
           if (curVal && curVal !== NONE_VAL) {
-            usedByRider[m][curVal] = (usedByRider[m][curVal] || 0) + 1;
-            usedInTarget[t][curVal] = (usedInTarget[t][curVal] || 0) + 1;
+            riderActiveCount[m] += 1;
+            targetActiveCount[t] += 1;
+            riderHeroCount[m][curVal] = (riderHeroCount[m][curVal] || 0) + 1;
+            targetHeroCount[t][curVal] = (targetHeroCount[t][curVal] || 0) + 1;
           }
         } else {
-          slots.push({ m: m, t: t, k: k, poolLen: pools[m].length, blank: hasBlank[m] });
+          slots.push({ m: m, t: t, k: k, poolLen: pools[m].length });
         }
       }
     }
 
     slots.sort(function(a, b){
-      if (a.blank !== b.blank) return a.blank ? 1 : -1;
-      if (a.poolLen === 0 && b.poolLen > 0) return 1;
       if (a.poolLen > 0 && b.poolLen === 0) return -1;
-      if (a.t !== b.t) return a.t - b.t;
-      return a.m - b.m;
+      if (a.poolLen === 0 && b.poolLen > 0) return 1;
+      if (a.m !== b.m) return a.m - b.m;
+      return a.t - b.t;
     });
 
-    function calcStepCost(rm, rt, cand, ci){
+    function stepCost(rm, rt, cand, ci){
       if (cand === NONE_VAL) {
-        return hasBlank[rm] ? 20 : 6000;
+        return pools[rm].length === 0 ? 5 : 2500;
       }
-      var rCnt = usedByRider[rm][cand] || 0;
-      var tCnt = usedInTarget[rt][cand] || 0;
-      var cost = ci;
-      if (tCnt >= 1) cost += 5000 * tCnt;
-      if (rCnt >= 1) cost += 3500 * rCnt;
-      if (tCnt >= MAX_HEROES_PER_TARGET) cost += 25000 * (tCnt - MAX_HEROES_PER_TARGET + 1);
-      if (rCnt >= MAX_SAME_HERO_PER_RIDER) cost += 25000 * (rCnt - MAX_SAME_HERO_PER_RIDER + 1);
-      if (hasBlank[rm] && (tCnt >= 1 || rCnt >= 1)) cost += 1500;
+      var rAct = riderActiveCount[rm];
+      var tAct = targetActiveCount[rt];
+      var rH = riderHeroCount[rm][cand] || 0;
+      var tH = targetHeroCount[rt][cand] || 0;
+      var cost = ci * 10;
+      if (rAct >= MAX_SLOTS_PER_RIDER) cost += 20000;
+      if (tAct >= MAX_SLOTS_PER_TARGET) cost += 20000;
+      if (tH >= 1) cost += 5000 * tH;
+      if (rH >= 1) cost += 3000 * rH;
       return cost;
     }
 
-    var stepLimit = 200000;
+    var stepLimit = 150000;
     var steps = 0;
 
     function solveSlots(idx, curScore, bestState){
@@ -428,7 +421,7 @@ try {
       var pList = pools[rm];
       var candidates = [];
 
-      if (pList && pList.length > 0) {
+      if (pList && pList.length > 0 && riderActiveCount[rm] < MAX_SLOTS_PER_RIDER && targetActiveCount[rt] < MAX_SLOTS_PER_TARGET) {
         for (var oi = 0; oi < pList.length; oi++) {
           candidates.push({ val: pList[oi], ci: oi });
         }
@@ -438,26 +431,29 @@ try {
       var ordered = [];
       for (var kIdx = 0; kIdx < candidates.length; kIdx++) {
         var cObj = candidates[kIdx];
-        var estCost = calcStepCost(rm, rt, cObj.val, cObj.ci);
-        ordered.push({ val: cObj.val, ci: cObj.ci, estCost: estCost });
+        ordered.push({ val: cObj.val, ci: cObj.ci, est: stepCost(rm, rt, cObj.val, cObj.ci) });
       }
-      ordered.sort(function(a, b){ return a.estCost - b.estCost; });
+      ordered.sort(function(a, b){ return a.est - b.est; });
 
       for (var ci = 0; ci < ordered.length; ci++) {
         var entry = ordered[ci];
         var cand = entry.val;
-        var addScore = calcStepCost(rm, rt, cand, entry.ci);
+        var addScore = stepCost(rm, rt, cand, entry.ci);
         sl.picked = cand;
         if (cand !== NONE_VAL) {
-          usedByRider[rm][cand] = (usedByRider[rm][cand] || 0) + 1;
-          usedInTarget[rt][cand] = (usedInTarget[rt][cand] || 0) + 1;
+          riderActiveCount[rm] += 1;
+          targetActiveCount[rt] += 1;
+          riderHeroCount[rm][cand] = (riderHeroCount[rm][cand] || 0) + 1;
+          targetHeroCount[rt][cand] = (targetHeroCount[rt][cand] || 0) + 1;
         }
 
         solveSlots(idx + 1, curScore + addScore, bestState);
 
         if (cand !== NONE_VAL) {
-          usedByRider[rm][cand] = (usedByRider[rm][cand] || 1) - 1;
-          usedInTarget[rt][cand] = (usedInTarget[rt][cand] || 1) - 1;
+          riderActiveCount[rm] -= 1;
+          targetActiveCount[rt] -= 1;
+          riderHeroCount[rm][cand] = (riderHeroCount[rm][cand] || 1) - 1;
+          targetHeroCount[rt][cand] = (targetHeroCount[rt][cand] || 1) - 1;
         }
       }
     }
@@ -473,8 +469,10 @@ try {
         }
         gs[sItem.m].planMap[sItem.k] = chosen;
         if (chosen && chosen !== NONE_VAL) {
-          usedByRider[sItem.m][chosen] = (usedByRider[sItem.m][chosen] || 0) + 1;
-          usedInTarget[sItem.t][chosen] = (usedInTarget[sItem.t][chosen] || 0) + 1;
+          riderActiveCount[sItem.m] += 1;
+          targetActiveCount[sItem.t] += 1;
+          riderHeroCount[sItem.m][chosen] = (riderHeroCount[sItem.m][chosen] || 0) + 1;
+          targetHeroCount[sItem.t][chosen] = (targetHeroCount[sItem.t][chosen] || 0) + 1;
         }
       }
     }
@@ -647,7 +645,7 @@ try {
         }
         h += '</div>';
         h += '<div class="lbl">' + T_RIDER_HERO + '</div><div style="display:grid;gap:6px">';
-        for (var ri = 0; ri < MAX_RIDERS_PER_GROUP; ri++) {
+        for (var ri = 0; ri < MAX_SLOTS_PER_RIDER; ri++) {
           h += '<input class="in" placeholder="' + T_RIDER_HERO + (ri + 1) + '" value="' + esc(g.riders[ri]) + '" onchange="window.__rider(' + gi + ',' + ri + ',this.value)">';
         }
         h += '</div></div>';
