@@ -383,12 +383,12 @@ try {
       }
     }
 
-    // Round-robin across targets and riders so no single rider or target is starved
+    // Interleave across targets and riders in a balanced diagonal pattern
     var orderedSlots = [];
     for (var rd = 0; rd < n; rd++) {
-      for (var mIdx = 0; mIdx < n; mIdx++) {
-        var tIdx = (mIdx + 1 + rd) % n;
-        if (tIdx === mIdx) continue;
+      for (var tIdx = 0; tIdx < n; tIdx++) {
+        var mIdx = (tIdx + 1 + rd) % n;
+        if (mIdx === tIdx) continue;
         for (var s0 = 0; s0 < slots.length; s0++) {
           if (slots[s0].m === mIdx && slots[s0].t === tIdx) {
             orderedSlots.push(slots[s0]);
@@ -408,7 +408,7 @@ try {
         continue;
       }
 
-      // First try non-duplicating heroes in rider's entered pool
+      // Strictly prefer heroes that do NOT duplicate in this target or this rider
       var bestHero = null;
       var bestScore = 999999999;
 
@@ -416,12 +416,12 @@ try {
         var cand = pList[ci];
         var tDup = targetHeroCount[rt][cand] || 0;
         var rDup = riderHeroCount[rm][cand] || 0;
-        var gUse = totalHeroUsage[cand] || 0;
+        if (tDup > 0 || rDup > 0) continue;
 
-        // Heavy penalty for duplicates so NONE_VAL is chosen instead of causing (被り)
-        var score = ci * 20 + gUse * 120;
-        if (tDup > 0) score += 100000 * tDup;
-        if (rDup > 0) score += 100000 * rDup;
+        var gUse = totalHeroUsage[cand] || 0;
+        var rAct = riderActiveCount[rm];
+        // Slight preference for unused/less-used heroes and even distribution across riders
+        var score = gUse * 250 + rAct * 60 + ci * 15;
 
         if (score < bestScore) {
           bestScore = score;
@@ -429,7 +429,7 @@ try {
         }
       }
 
-      if (bestHero && bestScore < 100000) {
+      if (bestHero) {
         gs[rm].planMap[sl.k] = bestHero;
         riderActiveCount[rm] += 1;
         targetActiveCount[rt] += 1;
@@ -437,6 +437,7 @@ try {
         targetHeroCount[rt][bestHero] = (targetHeroCount[rt][bestHero] || 0) + 1;
         totalHeroUsage[bestHero] = (totalHeroUsage[bestHero] || 0) + 1;
       } else {
+        // Choose NONE_VAL rather than forcing a duplicate (被り)
         gs[rm].planMap[sl.k] = NONE_VAL;
       }
     }
