@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>&#x718A;&#x7F60;&#x82F1;&#x96C4; &#x5165;&#x529B;&#x8868;</title>
+<title>熊罠英雄 入力表</title>
 <style>
 body{margin:0;background:#eceff4;color:#1d2633;font-family:sans-serif;padding:16px}
 .wrap{max-width:760px;margin:0 auto;display:grid;gap:12px}
@@ -32,7 +32,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v21";
+  var SK = "kumawana_v22";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -42,21 +42,11 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   var syncTimer = null;
   var memStore = null;
 
-  var TXT_KUMA = "\u718A\u7F60";
-  var TXT_LEADER = "\u96C6\u7D50\u4E3B";
-  var TXT_HERO = "\u82F1\u96C4";
-  var TXT_RIDER_HERO = "\u4E57\u308A\u82F1\u96C4";
-  var TXT_NONE = "\u7121\u3057";
-  var TXT_UNINPUT = "\u672A\u5165\u529B";
-  var TXT_TARGET = "\u4E57\u308A\u5148";
-  var TXT_RIDER = "\u4E57\u308A\u624B";
-  var TXT_DUP = "\u88AB\u308A";
-
   function makeGroup(){
     return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""], manualPlan: {} };
   }
   function makeSheet(idx){
-    return { name: TXT_KUMA + (idx + 1), groups: [makeGroup()] };
+    return { name: "熊罠" + (idx + 1), groups: [makeGroup()] };
   }
   function cloneDef(){
     return [makeSheet(0), makeSheet(1)];
@@ -83,7 +73,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
           var mp = (g && g.manualPlan && typeof g.manualPlan === "object") ? g.manualPlan : {};
           gs.push({ leader: (g && g.leader) ? String(g.leader) : "", heroes: hs, riders: rs, manualPlan: mp });
         }
-        out.push({ name: (s && s.name) ? String(s.name) : (TXT_KUMA + (i + 1)), groups: gs });
+        out.push({ name: (s && s.name) ? String(s.name) : ("熊罠" + (i + 1)), groups: gs });
       }
       return out.length ? out : cloneDef();
     } catch(e){
@@ -154,10 +144,10 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   function pushToGas(){
     writeStorage(db);
     if (!GAS || typeof fetch === "undefined") {
-      setStatus("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+      setStatus("保存しました");
       return;
     }
-    setStatus("\u5171\u6709\u4FDD\u5B58\u4E2D...");
+    setStatus("共有保存中...");
     try {
       fetch(GAS, {
         method: "POST",
@@ -165,12 +155,12 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({ data: db })
       }).then(function(){
-        setStatus("\u5171\u6709\u30C7\u30FC\u30BF\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+        setStatus("共有データに保存しました");
       }, function(){
-        setStatus("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+        setStatus("保存しました");
       });
     } catch(e){
-      setStatus("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+      setStatus("保存しました");
     }
   }
 
@@ -181,24 +171,24 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     if (sync && GAS) {
       syncTimer = setTimeout(pushToGas, 250);
     } else {
-      setStatus("\u4FDD\u5B58\u3057\u307E\u3057\u305F");
+      setStatus("保存しました");
     }
   }
 
-  function pull(){
+  function pull(silent){
     if (!GAS || typeof fetch === "undefined") {
-      setStatus("\u901A\u4FE1\u306B\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093");
+      if (!silent) setStatus("通信に非対応です");
       return;
     }
-    setStatus("\u6700\u65B0\u3092\u53D6\u5F97\u4E2D...");
+    if (!silent) setStatus("最新を取得中...");
     try {
       var done = false;
       var guard = setTimeout(function(){
         if (!done) {
           done = true;
-          setStatus("\u53D6\u5F97\u304C\u30BF\u30A4\u30E0\u30A2\u30A6\u30C8\u3057\u307E\u3057\u305F");
+          if (!silent) setStatus("取得がタイムアウトしました");
         }
-      }, 5000);
+      }, 6000);
 
       fetch(GAS + "?t=" + new Date().getTime())
         .then(function(r){
@@ -215,18 +205,18 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
             if (cur >= db.length) cur = 0;
             writeStorage(db);
             draw();
-            setStatus("\u6700\u65B0\u3092\u53CD\u6620\u3057\u307E\u3057\u305F");
+            setStatus(silent ? "" : "最新を反映しました");
           } else {
-            setStatus("\u5171\u6709\u30C7\u30FC\u30BF\u306F\u307E\u3060\u7A7A\u3067\u3059");
+            if (!silent) setStatus("共有データはまだ空です");
           }
         }, function(){
           if (done) return;
           done = true;
           clearTimeout(guard);
-          setStatus("\u53D6\u5F97\u306B\u5931\u6557\u3057\u307E\u3057\u305F");
+          if (!silent) setStatus("取得に失敗しました");
         });
     } catch(e){
-      setStatus("\u53D6\u5F97\u306B\u5931\u6557\u3057\u307E\u3057\u305F");
+      if (!silent) setStatus("取得に失敗しました");
     }
   }
 
@@ -237,7 +227,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     var pools = [];
     for (var gi = 0; gi < n; gi++) {
       var g = gs[gi];
-      names.push(tr(g.leader) || (TXT_LEADER + (gi + 1)));
+      names.push(tr(g.leader) || ("集結主" + (gi + 1)));
       var seen = {};
       var pool = [];
       for (var ri = 0; ri < g.riders.length; ri++) {
@@ -335,7 +325,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         var heroVal = assignMap[m3 + "_" + t3] || NONE_VAL;
         var isNone = (heroVal === NONE_VAL || !tr(heroVal));
         var cleanVal = isNone ? NONE_VAL : heroVal;
-        var displayHero = isNone ? TXT_NONE : cleanVal;
+        var displayHero = isNone ? "無し" : cleanVal;
         var isDup = Boolean(!isNone && (riderHeroCount[m3][cleanVal] > 1 || targetHeroCount[t3][cleanVal] > 1));
         byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
         byR[m3].push({ m: m3, t: t3, who: names[t3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
@@ -350,202 +340,15 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     lines.push("[" + sh.name + "]");
     for (var gi = 0; gi < sh.groups.length; gi++) {
       var g = sh.groups[gi];
-      lines.push(TXT_LEADER + ": " + (tr(g.leader) || TXT_UNINPUT));
-      lines.push("  " + TXT_LEADER + TXT_HERO + ": " + (joinNonEmpty(g.heroes, " / ") || TXT_UNINPUT));
-      lines.push("  " + TXT_RIDER_HERO + ": " + (joinNonEmpty(g.riders, " / ") || TXT_NONE));
+      lines.push("集結主: " + (tr(g.leader) || "未入力"));
+      lines.push("  集結英雄: " + (joinNonEmpty(g.heroes, " / ") || "未入力"));
+      lines.push("  乗り英雄: " + (joinNonEmpty(g.riders, " / ") || "無し"));
     }
     var p = calc(sh);
     lines.push("");
-    lines.push("[" + TXT_TARGET + "]");
+    lines.push("[乗り先]");
     for (var ti = 0; ti < p.names.length; ti++) {
       lines.push(p.names[ti]);
       var listT = p.byT[ti];
       for (var j = 0; j < listT.length; j++) {
-        lines.push("  " + listT[j].who + " -> " + listT[j].hero + (listT[j].dup ? " (" + TXT_DUP + ")" : ""));
-      }
-    }
-    lines.push("");
-    lines.push("[" + TXT_RIDER + "]");
-    for (var ri = 0; ri < p.names.length; ri++) {
-      lines.push(p.names[ri]);
-      var listR = p.byR[ri];
-      for (var k = 0; k < listR.length; k++) {
-        lines.push("  " + listR[k].who + " -> " + listR[k].hero + (listR[k].dup ? " (" + TXT_DUP + ")" : ""));
-      }
-    }
-    return lines.join("\n");
-  }
-
-  function renderSelect(m, t, rawHero, pool){
-    var noneSel = (rawHero === NONE_VAL) ? " selected" : "";
-    var opts = ['<option value="' + NONE_VAL + '"' + noneSel + '>' + TXT_NONE + '</option>'];
-    var list = pool.slice(0);
-    if (rawHero && rawHero !== NONE_VAL && indexOfVal(list, rawHero) === -1) {
-      list.unshift(rawHero);
-    }
-    for (var i = 0; i < list.length; i++) {
-      var h = list[i];
-      var sel = (h === rawHero) ? " selected" : "";
-      opts.push('<option value="' + esc(h) + '"' + sel + '>' + esc(h) + '</option>');
-    }
-    return '<select class="sel" onchange="window.__setManual(' + m + ',' + t + ',this.value)">' + opts.join("") + '</select>';
-  }
-
-  function draw(){
-    if (!root) return;
-    if (cur >= db.length) cur = 0;
-    var sh = db[cur];
-    var h = "";
-    h += '<h2 style="margin:0">\u718A\u7F60\u82F1\u96C4 \u5165\u529B\u8868</h2>';
-    h += '<div class="row-tabs">';
-    h += '<button type="button" class="' + (view === "edit" ? "on" : "") + '" onclick="window.__setView(\'edit\')">\u5165\u529B</button>';
-    h += '<button type="button" class="' + (view === "list" ? "on" : "") + '" onclick="window.__setView(\'list\')">\u4E00\u89A7</button>';
-    h += '<button type="button" class="' + (view === "plan" ? "on" : "") + '" onclick="window.__setView(\'plan\')">\u7DE8\u6210</button>';
-    h += '<button type="button" onclick="window.__textBtn()">\u30C6\u30AD\u30B9\u30C8\u5316</button>';
-    h += '<button type="button" onclick="window.__pull()">\u21BB \u6700\u65B0\u3092\u53D6\u5F97</button>';
-    h += '<span class="msg" id="statusMsg">' + esc(statusText) + '</span>';
-    h += '</div>';
-
-    if (showTextBox) {
-      h += '<div class="box"><div class="lbl">\u30C6\u30AD\u30B9\u30C8\u51FA\u529B</div><textarea class="copy-area" id="plainTextBox" readonly>' + esc(makeText()) + '</textarea></div>';
-    }
-
-    if (view === "edit") {
-      h += '<div class="row-tabs">';
-      for (var i = 0; i < db.length; i++) {
-        h += '<button type="button" class="' + (i === cur ? "on" : "") + '" onclick="window.__setSheet(' + i + ')">' + esc(db[i].name) + '</button>';
-      }
-      h += '<button type="button" onclick="window.__addSheet()">\uFF0B ' + TXT_KUMA + '\u8FFD\u52A0</button>';
-      h += '</div>';
-
-      h += '<div class="box"><div class="lbl">' + TXT_KUMA + '\u540D</div><div style="display:flex;gap:8px">';
-      h += '<input class="in" value="' + esc(sh.name) + '" onchange="window.__renameSheet(this.value)">';
-      if (db.length > 1) h += '<button type="button" onclick="window.__delSheet()">\u524A\u9664</button>';
-      h += '</div></div>';
-
-      for (var gi = 0; gi < sh.groups.length; gi++) {
-        var g = sh.groups[gi];
-        h += '<div class="box">';
-        h += '<div class="head"><span>' + TXT_LEADER + '</span><input value="' + esc(g.leader) + '" placeholder="\u540D\u524D" onchange="window.__leader(' + gi + ',this.value)">';
-        if (sh.groups.length > 1) h += '<button type="button" onclick="window.__delGroup(' + gi + ')">\u524A\u9664</button>';
-        h += '</div>';
-        h += '<div class="lbl">' + TXT_LEADER + TXT_HERO + '</div><div class="grid3">';
-        for (var hi = 0; hi < 3; hi++) {
-          h += '<input class="in" placeholder="' + TXT_HERO + (hi + 1) + '" value="' + esc(g.heroes[hi]) + '" onchange="window.__hero(' + gi + ',' + hi + ',this.value)">';
-        }
-        h += '</div>';
-        h += '<div class="lbl">' + TXT_RIDER_HERO + '\uFF08\u7A7A\u6B04\u3067\u3082\u53EF\uFF09</div><div style="display:grid;gap:6px">';
-        for (var ri = 0; ri < 5; ri++) {
-          h += '<input class="in" placeholder="' + TXT_RIDER_HERO + (ri + 1) + '\uFF08\u4EFB\u610F\uFF09" value="' + esc(g.riders[ri]) + '" onchange="window.__rider(' + gi + ',' + ri + ',this.value)">';
-        }
-        h += '</div></div>';
-      }
-      h += '<button type="button" onclick="window.__addGroup()">\uFF0B ' + TXT_LEADER + '\u3092\u8FFD\u52A0</button>';
-    } else if (view === "list") {
-      for (var si = 0; si < db.length; si++) {
-        var s = db[si];
-        h += '<h3 style="margin:4px 0 0">' + esc(s.name) + '</h3>';
-        for (var gj = 0; gj < s.groups.length; gj++) {
-          var grp = s.groups[gj];
-          h += '<div class="box"><div><b>' + TXT_LEADER + '\uFF1A</b>' + esc(tr(grp.leader) || TXT_UNINPUT) + '</div>';
-          h += '<div class="lbl">' + TXT_LEADER + TXT_HERO + '\uFF1A' + esc(joinNonEmpty(grp.heroes, " / ") || TXT_UNINPUT) + '</div>';
-          h += '<div class="lbl">' + TXT_RIDER_HERO + '\uFF1A' + esc(joinNonEmpty(grp.riders, " / ") || TXT_NONE) + '</div></div>';
-        }
-      }
-    } else {
-      var p = calc(sh);
-      h += '<div class="row-tabs">';
-      for (var k = 0; k < db.length; k++) {
-        h += '<button type="button" class="' + (k === cur ? "on" : "") + '" onclick="window.__setSheet(' + k + ')">' + esc(db[k].name) + '</button>';
-      }
-      h += '<button type="button" onclick="window.__resetAuto()">\u21BB \u81EA\u52D5\u7DE8\u6210\u3057\u76F4\u3059</button>';
-      h += '</div>';
-
-      h += '<h3 style="margin:0">' + esc(sh.name) + ' \u2460 ' + TXT_TARGET + '\u3054\u3068\u306E' + TXT_RIDER + '</h3>';
-      for (var ti = 0; ti < p.names.length; ti++) {
-        h += '<div class="box"><b>' + TXT_TARGET + '\uFF1A' + esc(p.names[ti]) + '</b>';
-        var itemsT = p.byT[ti];
-        if (!itemsT.length) h += '<div class="card-item">\u4ED6\u306E' + TXT_LEADER + '\u304C\u3044\u307E\u305B\u3093</div>';
-        for (var idxT = 0; idxT < itemsT.length; idxT++) {
-          var xt = itemsT[idxT];
-          var clsT = xt.dup ? " dup" : (xt.isNone ? " none-item" : "");
-          var badgeT = xt.dup ? ' <span class="warn-txt">\u203B\u3053\u306E' + TXT_KUMA + '\u5185\u3067' + TXT_DUP + '\u3042\u308A</span>' : (xt.isNone ? ' <span class="none-txt">\u203B\u5019\u88DC\u306A\u3057</span>' : "");
-          h += '<div class="card-item' + clsT + '">';
-          h += '<div>' + TXT_RIDER + '\uFF1A<b>' + esc(xt.who) + '</b>' + badgeT + '</div>';
-          h += renderSelect(xt.m, xt.t, xt.rawHero, xt.pool);
-          h += '</div>';
-        }
-        h += '</div>';
-      }
-
-      h += '<h3 style="margin:6px 0 0">' + esc(sh.name) + ' \u2461 ' + TXT_LEADER + '\u3054\u3068\u306E' + TXT_TARGET + '\u3068' + TXT_HERO + '</h3>';
-      for (var ri2 = 0; ri2 < p.names.length; ri2++) {
-        h += '<div class="box"><b>' + TXT_RIDER + '\uFF1A' + esc(p.names[ri2]) + '</b>';
-        var itemsR = p.byR[ri2];
-        if (!itemsR.length) h += '<div class="card-item">' + TXT_TARGET + '\u304C\u3042\u308A\u307E\u305B\u3093</div>';
-        for (var idxR = 0; idxR < itemsR.length; idxR++) {
-          var xr = itemsR[idxR];
-          var clsR = xr.dup ? " dup" : (xr.isNone ? " none-item" : "");
-          var badgeR = xr.dup ? ' <span class="warn-txt">\u203B\u3053\u306E' + TXT_KUMA + '\u5185\u3067' + TXT_DUP + '\u3042\u308A</span>' : (xr.isNone ? ' <span class="none-txt">\u203B\u5019\u88DC\u306A\u3057</span>' : "");
-          h += '<div class="card-item' + clsR + '">';
-          h += '<div>' + TXT_TARGET + '\uFF1A<b>' + esc(xr.who) + '</b>' + badgeR + '</div>';
-          h += renderSelect(xr.m, xr.t, xr.rawHero, xr.pool);
-          h += '</div>';
-        }
-        h += '</div>';
-      }
-    }
-
-    root.innerHTML = h;
-  }
-
-  window.__setView = function(v){ view = v; draw(); };
-  window.__setSheet = function(i){ cur = i; draw(); };
-  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
-  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
-  window.__addGroup = function(){ db[cur].groups.push(makeGroup()); save(true, true); };
-  window.__delGroup = function(gi){ if (db[cur].groups.length > 1) { db[cur].groups.splice(gi, 1); save(true, true); } };
-  window.__renameSheet = function(v){ db[cur].name = v; save(true, true); };
-  window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
-  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
-  window.__rider = function(gi, ri, v){ db[cur].groups[gi].riders[ri] = v; save(true, false); };
-  window.__setManual = function(m, t, val){
-    if (!db[cur] || !db[cur].groups[m]) return;
-    if (!db[cur].groups[m].manualPlan) db[cur].groups[m].manualPlan = {};
-    db[cur].groups[m].manualPlan[String(t)] = val;
-    save(true, true);
-  };
-  window.__resetAuto = function(){
-    if (!db[cur]) return;
-    for (var i = 0; i < db[cur].groups.length; i++) {
-      db[cur].groups[i].manualPlan = {};
-    }
-    save(true, true);
-  };
-  window.__textBtn = function(){
-    var txt = makeText();
-    showTextBox = !showTextBox;
-    draw();
-    if (showTextBox) {
-      var box = document.getElementById("plainTextBox");
-      if (box) {
-        try { box.focus(); box.select(); } catch(e){}
-      }
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function(){
-            setStatus("\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
-          }, function(){
-            setStatus("\u6B04\u304B\u3089\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044");
-          });
-        }
-      } catch(e){}
-    }
-  };
-  window.__pull = function(){ pull(); };
-
-  draw();
-})();
-</script>
-</body>
-</html>
+        lines.push("  " + listT[j].who + " -> " + listT[j].hero + (listT[j].dup ? " (被り
