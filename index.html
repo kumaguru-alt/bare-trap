@@ -45,6 +45,10 @@ try {
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
   var LS_KEY = "kuma_hero_plan_db_v2";
   var NONE_VAL = "__NONE__";
+  var MAX_HEROES_PER_TARGET = 4;
+  var MAX_RIDERS_PER_GROUP = 5;
+  var MAX_SAME_HERO_PER_RIDER = 5;
+
   var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
@@ -118,6 +122,14 @@ try {
     return out.join(sep);
   }
 
+  function hasBlankRiderSlot(g){
+    if (!g || !g.riders) return true;
+    for (var i = 0; i < MAX_RIDERS_PER_GROUP; i++) {
+      if (!tr(g.riders[i])) return true;
+    }
+    return false;
+  }
+
   function normalizeGroup(g, keepEmptyRiders){
     var base = makeGroup();
     if (!g || typeof g !== "object") return base;
@@ -127,7 +139,7 @@ try {
     }
     if (g.riders && typeof g.riders.length === "number") {
       var hasAnyRider = false;
-      for (var r = 0; r < 5; r++) {
+      for (var r = 0; r < MAX_RIDERS_PER_GROUP; r++) {
         var rv = tr(g.riders[r] || "");
         if (rv) hasAnyRider = true;
         base.riders[r] = rv;
@@ -332,11 +344,13 @@ try {
     var gs = sh.groups;
     var n = gs.length;
     var pools = [];
+    var hasBlank = [];
     for (var gi = 0; gi < n; gi++) {
       var g = gs[gi];
       if (!g.planMap || typeof g.planMap !== "object" || forceReset) {
         g.planMap = {};
       }
+      hasBlank.push(hasBlankRiderSlot(g));
       var seen = {};
       var pool = [];
       for (var ri = 0; ri < g.riders.length; ri++) {
@@ -364,12 +378,13 @@ try {
             usedInTarget[t][curVal] = (usedInTarget[t][curVal] || 0) + 1;
           }
         } else {
-          slots.push({ m: m, t: t, k: k, poolLen: pools[m].length });
+          slots.push({ m: m, t: t, k: k, poolLen: pools[m].length, blank: hasBlank[m] });
         }
       }
     }
 
     slots.sort(function(a, b){
+      if (a.blank !== b.blank) return a.blank ? 1 : -1;
       if (a.poolLen === 0 && b.poolLen > 0) return 1;
       if (a.poolLen > 0 && b.poolLen === 0) return -1;
       if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
@@ -377,13 +392,28 @@ try {
       return a.t - b.t;
     });
 
-    var stepLimit = 40000;
+    function calcStepCost(rm, rt, cand, ci){
+      if (cand === NONE_VAL) {
+        return hasBlank[rm] ? 25 : 4500;
+      }
+      var rCnt = usedByRider[rm][cand] || 0;
+      var tCnt = usedInTarget[rt][cand] || 0;
+      var cost = ci;
+      if (rCnt > 0) cost += 2200 * rCnt;
+      if (tCnt > 0) cost += 2200 * tCnt;
+      if (rCnt >= MAX_SAME_HERO_PER_RIDER) cost += 12000 * (rCnt - MAX_SAME_HERO_PER_RIDER + 1);
+      if (tCnt >= MAX_HEROES_PER_TARGET) cost += 12000 * (tCnt - MAX_HEROES_PER_TARGET + 1);
+      if (hasBlank[rm]) cost += 600;
+      return cost;
+    }
+
+    var stepLimit = 120000;
     var steps = 0;
 
     function solveSlots(idx, curScore, bestState){
       steps += 1;
       if (steps > stepLimit) return;
-      if (curScore > bestState.score) return;
+      if (curScore >= bestState.score) return;
       if (idx === slots.length) {
         bestState.score = curScore;
         bestState.picks = [];
@@ -397,35 +427,39 @@ try {
       var rm = sl.m;
       var rt = sl.t;
       var pList = pools[rm];
-      if (!pList || pList.length === 0) {
-        sl.picked = NONE_VAL;
-        solveSlots(idx + 1, curScore, bestState);
-        return;
+      var candidates = [];
+
+      if (pList && pList.length > 0) {
+        for (var oi = 0; oi < pList.length; oi++) {
+          candidates.push({ val: pList[oi], ci: oi });
+        }
       }
+      candidates.push({ val: NONE_VAL, ci: 99 });
 
       var ordered = [];
-      for (var oi = 0; oi < pList.length; oi++) {
-        var cItem = pList[oi];
-        var rNow = usedByRider[rm][cItem] || 0;
-        var tNow = usedInTarget[rt][cItem] || 0;
-        ordered.push({ cand: cItem, ci: oi, prio: (rNow > 0 ? 100 : 0) + (tNow > 0 ? 100 : 0) + oi });
+      for (var kIdx = 0; kIdx < candidates.length; kIdx++) {
+        var cObj = candidates[kIdx];
+        var estCost = calcStepCost(rm, rt, cObj.val, cObj.ci);
+        ordered.push({ val: cObj.val, ci: cObj.ci, estCost: estCost });
       }
-      ordered.sort(function(a, b){ return a.prio - b.prio; });
+      ordered.sort(function(a, b){ return a.estCost - b.estCost; });
 
       for (var ci = 0; ci < ordered.length; ci++) {
         var entry = ordered[ci];
-        var cand = entry.cand;
-        var rCnt = usedByRider[rm][cand] || 0;
-        var tCnt = usedInTarget[rt][cand] || 0;
-        var addScore = (rCnt > 0 ? 1000 : 0) + (tCnt > 0 ? 1000 : 0) + entry.ci;
+        var cand = entry.val;
+        var addScore = calcStepCost(rm, rt, cand, entry.ci);
         sl.picked = cand;
-        usedByRider[rm][cand] = rCnt + 1;
-        usedInTarget[rt][cand] = tCnt + 1;
+        if (cand !== NONE_VAL) {
+          usedByRider[rm][cand] = (usedByRider[rm][cand] || 0) + 1;
+          usedInTarget[rt][cand] = (usedInTarget[rt][cand] || 0) + 1;
+        }
 
         solveSlots(idx + 1, curScore + addScore, bestState);
 
-        usedByRider[rm][cand] = rCnt;
-        usedInTarget[rt][cand] = tCnt;
+        if (cand !== NONE_VAL) {
+          usedByRider[rm][cand] = (usedByRider[rm][cand] || 1) - 1;
+          usedInTarget[rt][cand] = (usedInTarget[rt][cand] || 1) - 1;
+        }
       }
     }
 
@@ -436,19 +470,7 @@ try {
         var sItem = slots[sIdx];
         var chosen = best.picks[sIdx];
         if (!chosen) {
-          var fallback = pools[sItem.m] && pools[sItem.m][0] ? pools[sItem.m][0] : NONE_VAL;
-          var bestFb = fallback;
-          var bestFbCost = 999999;
-          var pl = pools[sItem.m] || [];
-          for (var fi = 0; fi < pl.length; fi++) {
-            var fc = pl[fi];
-            var cost = ((usedByRider[sItem.m][fc] || 0) > 0 ? 1000 : 0) + ((usedInTarget[sItem.t][fc] || 0) > 0 ? 1000 : 0) + fi;
-            if (cost < bestFbCost) {
-              bestFbCost = cost;
-              bestFb = fc;
-            }
-          }
-          chosen = bestFb;
+          chosen = NONE_VAL;
         }
         gs[sItem.m].planMap[sItem.k] = chosen;
         if (chosen && chosen !== NONE_VAL) {
@@ -626,7 +648,7 @@ try {
         }
         h += '</div>';
         h += '<div class="lbl">' + T_RIDER_HERO + '</div><div style="display:grid;gap:6px">';
-        for (var ri = 0; ri < 5; ri++) {
+        for (var ri = 0; ri < MAX_RIDERS_PER_GROUP; ri++) {
           h += '<input class="in" placeholder="' + T_RIDER_HERO + (ri + 1) + '" value="' + esc(g.riders[ri]) + '" onchange="window.__rider(' + gi + ',' + ri + ',this.value)">';
         }
         h += '</div></div>';
@@ -694,14 +716,31 @@ try {
   window.__setSheet = function(i){ cur = i; draw(); };
   window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
   window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
-  window.__addGroup = function(){ db[cur].groups.push(makeGroup()); save(true, true); };
-  window.__delGroup = function(gi){ if (db[cur].groups.length > 1) { db[cur].groups.splice(gi, 1); save(true, true); } };
+  window.__addGroup = function(){
+    var gNew = makeGroup();
+    db[cur].groups.push(gNew);
+    for (var gi = 0; gi < db[cur].groups.length; gi++) {
+      db[cur].groups[gi].planMap = {};
+    }
+    save(true, true);
+  };
+  window.__delGroup = function(gi){
+    if (db[cur].groups.length > 1) {
+      db[cur].groups.splice(gi, 1);
+      for (var j = 0; j < db[cur].groups.length; j++) {
+        db[cur].groups[j].planMap = {};
+      }
+      save(true, true);
+    }
+  };
   window.__renameSheet = function(v){ db[cur].name = v; save(true, true); };
   window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
   window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
   window.__rider = function(gi, ri, v){
     db[cur].groups[gi].riders[ri] = v;
-    db[cur].groups[gi].planMap = {};
+    for (var j = 0; j < db[cur].groups.length; j++) {
+      db[cur].groups[j].planMap = {};
+    }
     save(true, false);
   };
   window.__setManual = function(m, t, val){
