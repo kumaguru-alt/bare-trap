@@ -335,8 +335,8 @@ try {
     var gs = sh.groups;
     var n = gs.length;
     var pools = [];
-    var allHeroesOrdered = [];
-    var seenAll = {};
+    var heroOrder = [];
+    var heroSeen = {};
 
     for (var gi = 0; gi < n; gi++) {
       var g = gs[gi];
@@ -350,9 +350,9 @@ try {
         if (x && !seen[x]) {
           seen[x] = true;
           pool.push(x);
-          if (!seenAll[x]) {
-            seenAll[x] = true;
-            allHeroesOrdered.push(x);
+          if (!heroSeen[x]) {
+            heroSeen[x] = true;
+            heroOrder.push(x);
           }
         }
       }
@@ -364,7 +364,7 @@ try {
     var riderHeroCount = makeArray(n, function(){ return {}; });
     var targetHeroCount = makeArray(n, function(){ return {}; });
 
-    // Preserve any existing planMap entries first
+    // Preserve any existing manual / prior planMap entries first
     for (var m = 0; m < n; m++) {
       for (var t = 0; t < n; t++) {
         if (t === m) continue;
@@ -385,47 +385,34 @@ try {
       }
     }
 
-    // Shift-by-order assignment:
-    // For each registered hero (e.g., ジェシー, ソユン, ジャセル...), shift across riders & targets
-    // so that each rider & target receives non-overlapping heroes in staggered order.
-    var maxPool = 0;
-    for (var pi = 0; pi < n; pi++) {
-      if (pools[pi].length > maxPool) maxPool = pools[pi].length;
-    }
+    // Step 1: For each hero in heroOrder (e.g., ジェシー, ソユン, ジャセル...),
+    // place it across riders in shifted target order so targets don't get duplicate heroes.
+    for (var hIdx = 0; hIdx < heroOrder.length; hIdx++) {
+      var hName = heroOrder[hIdx];
+      for (var rm = 0; rm < n; rm++) {
+        if (indexOfVal(pools[rm], hName) === -1) continue;
+        if ((riderHeroCount[rm][hName] || 0) > 0) continue;
+        if (riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER) continue;
 
-    for (var hPos = 0; hPos < maxPool; hPos++) {
-      for (var shift = 0; shift < n; shift++) {
-        for (var rm = 0; rm < n; rm++) {
-          var pList = pools[rm];
-          if (!pList || pList.length === 0) continue;
-          if (riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER) continue;
+        for (var step = 1; step < n; step++) {
+          var rt = (rm + hIdx + step) % n;
+          if (rt === rm) continue;
+          var key = String(rt);
+          if (gs[rm].planMap[key] !== undefined) continue;
+          if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
+          if ((targetHeroCount[rt][hName] || 0) > 0) continue;
 
-          // Pick hero by rotating index with rider & shift
-          var heroIdx = (hPos + shift + rm) % pList.length;
-          var heroCand = pList[heroIdx];
-          if ((riderHeroCount[rm][heroCand] || 0) > 0) continue;
-
-          // Target order shifted by rider & shift so targets stagger cleanly
-          for (var tStep = 1; tStep < n; tStep++) {
-            var rt = (rm + shift + tStep) % n;
-            if (rt === rm) continue;
-            var keyT = String(rt);
-            if (gs[rm].planMap[keyT] !== undefined) continue;
-            if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
-            if ((targetHeroCount[rt][heroCand] || 0) > 0) continue;
-
-            gs[rm].planMap[keyT] = heroCand;
-            riderActiveCount[rm] += 1;
-            targetActiveCount[rt] += 1;
-            riderHeroCount[rm][heroCand] = (riderHeroCount[rm][heroCand] || 0) + 1;
-            targetHeroCount[rt][heroCand] = (targetHeroCount[rt][heroCand] || 0) + 1;
-            break;
-          }
+          gs[rm].planMap[key] = hName;
+          riderActiveCount[rm] += 1;
+          targetActiveCount[rt] += 1;
+          riderHeroCount[rm][hName] = (riderHeroCount[rm][hName] || 0) + 1;
+          targetHeroCount[rt][hName] = (targetHeroCount[rt][hName] || 0) + 1;
+          break;
         }
       }
     }
 
-    // Fill any still-unassigned slots with any non-conflicting hero from the rider's pool
+    // Step 2: Fill remaining unassigned slots with any non-conflicting hero from each rider's pool
     for (var m2 = 0; m2 < n; m2++) {
       var p2 = pools[m2];
       for (var t2 = 0; t2 < n; t2++) {
@@ -438,21 +425,21 @@ try {
           continue;
         }
 
-        var picked = null;
+        var chosen = null;
         for (var ci = 0; ci < p2.length; ci++) {
-          var cand2 = p2[(ci + t2) % p2.length];
-          if (!(riderHeroCount[m2][cand2] > 0) && !(targetHeroCount[t2][cand2] > 0)) {
-            picked = cand2;
+          var cand = p2[(ci + t2) % p2.length];
+          if (!(riderHeroCount[m2][cand] > 0) && !(targetHeroCount[t2][cand] > 0)) {
+            chosen = cand;
             break;
           }
         }
 
-        if (picked) {
-          gs[m2].planMap[k2] = picked;
+        if (chosen) {
+          gs[m2].planMap[k2] = chosen;
           riderActiveCount[m2] += 1;
           targetActiveCount[t2] += 1;
-          riderHeroCount[m2][picked] = (riderHeroCount[m2][picked] || 0) + 1;
-          targetHeroCount[t2][picked] = (targetHeroCount[t2][picked] || 0) + 1;
+          riderHeroCount[m2][chosen] = (riderHeroCount[m2][chosen] || 0) + 1;
+          targetHeroCount[t2][chosen] = (targetHeroCount[t2][chosen] || 0) + 1;
         } else {
           gs[m2].planMap[k2] = NONE_VAL;
         }
