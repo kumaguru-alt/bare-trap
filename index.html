@@ -177,7 +177,7 @@ try {
     }
   }
 
-  function pickNonDupHeroForRider(pool, targetIndices, lockedMap, m){
+  function pickNonDupHeroForRider(pool, targetIndices, lockedMap){
     var count = targetIndices.length;
     var used = {};
     var i;
@@ -191,7 +191,7 @@ try {
 
     function dfs(idx, curUsed){
       if (idx === count) {
-        return { dupCount: 0, picks: [] };
+        return { score: 0, picks: [] };
       }
       var tIdx = targetIndices[idx];
       var kStr = String(tIdx);
@@ -206,30 +206,26 @@ try {
       cands.push(NONE_VAL);
       for (var ci = 0; ci < cands.length; ci++) {
         var h = cands[ci];
-        var addedDup = 0;
+        var stepPenalty = 0;
         if (h !== NONE_VAL) {
-          if (curUsed[h]) addedDup = 1;
+          if (curUsed[h]) stepPenalty += 10;
           curUsed[h] = (curUsed[h] || 0) + 1;
+        } else if (pool.length > 0) {
+          stepPenalty += 100;
         }
         var sub = dfs(idx + 1, curUsed);
-        var totalDup = addedDup + sub.dupCount;
-        if (h === NONE_VAL && pool.length > 0) {
-          totalDup += 100;
-        }
-        if (!best || totalDup < best.dupCount) {
+        var totalScore = stepPenalty + sub.score;
+        if (!best || totalScore < best.score) {
           var arrCopy = sub.picks.slice(0);
           arrCopy.unshift(h);
-          best = { dupCount: totalDup, picks: arrCopy };
+          best = { score: totalScore, picks: arrCopy };
         }
         if (h !== NONE_VAL) {
           curUsed[h] -= 1;
           if (curUsed[h] <= 0) delete curUsed[h];
         }
-        if (best && best.dupCount === 0 && h !== NONE_VAL) {
-          break;
-        }
       }
-      return best || { dupCount: 999, picks: [] };
+      return best || { score: 99999, picks: [] };
     }
 
     return dfs(0, used).picks;
@@ -272,7 +268,7 @@ try {
       }
       if (!hasUnset && !forceReset) continue;
 
-      var picks = pickNonDupHeroForRider(pools[m], targets, locked, m);
+      var picks = pickNonDupHeroForRider(pools[m], targets, locked);
       for (var idx = 0; idx < targets.length; idx++) {
         var tk = String(targets[idx]);
         if (gs[m].planMap[tk] === undefined) {
