@@ -43,7 +43,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 try {
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var LS_KEY = "kuma_hero_plan_db_v2";
+  var LS_KEY = "kuma_hero_plan_db_v3";
   var NONE_VAL = "__NONE__";
   var MAX_SLOTS_PER_TARGET = 4;
   var MAX_SLOTS_PER_RIDER = 5;
@@ -406,7 +406,6 @@ try {
           if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
           if ((targetHeroCount[rt][heroName] || 0) > 0) continue;
 
-          // Prefer targets with fewer slots filled & heroes with lower overall count
           var sc = targetActiveCount[rt] * 200 + (totalHeroUsage[heroName] || 0) * 90 + step * 10;
           if (sc < bestScore) {
             bestScore = sc;
@@ -768,7 +767,9 @@ try {
   window.__pull = function(){ pull(false); };
 
   draw();
-  pull(true);
+  if (!hasRealUserData(db)) {
+    pull(true);
+  }
 } catch(err) {
   var b = document.getElementById("bootBox") || document.getElementById("root");
   if (b) b.innerHTML = "ERR: " + (err && err.message ? err.message : String(err));
