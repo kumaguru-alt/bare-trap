@@ -357,6 +357,7 @@ try {
     var riderHeroCount = makeArray(n, function(){ return {}; });
     var targetHeroCount = makeArray(n, function(){ return {}; });
     var totalHeroUsage = {};
+    var slots = [];
 
     for (var m = 0; m < n; m++) {
       for (var t = 0; t < n; t++) {
@@ -376,118 +377,118 @@ try {
               totalHeroUsage[curVal] = (totalHeroUsage[curVal] || 0) + 1;
             }
           }
+        } else {
+          slots.push({ m: m, t: t, k: k, poolLen: pools[m].length });
         }
       }
     }
 
-    // Phase 1: Place every registered hero in each rider's pool once into a target that does NOT already have that hero
-    var maxPoolLen = 0;
-    for (var pIdx = 0; pIdx < n; pIdx++) {
-      if (pools[pIdx].length > maxPoolLen) maxPoolLen = pools[pIdx].length;
+    // Sort constrained slots first so non-overlapping assignments succeed cleanly
+    slots.sort(function(a, b){
+      if (a.poolLen > 0 && b.poolLen === 0) return -1;
+      if (a.poolLen === 0 && b.poolLen > 0) return 1;
+      if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
+      if (a.t !== b.t) return a.t - b.t;
+      return a.m - b.m;
+    });
+
+    // Strict zero-duplicate search:
+    // - Never use the same hero twice in the same target (targetHeroCount[rt][h] === 0)
+    // - Never use the same hero twice in the same rider (riderHeroCount[rm][h] === 0)
+    // - Maximize assigned slots (minimize NONE_VAL)
+    var ASSIGN_WEIGHT = -50000;
+    var stepLimit = 1200000;
+    var steps = 0;
+
+    function remUpperBound(fromIdx){
+      var c = 0;
+      for (var i = fromIdx; i < slots.length; i++) {
+        var s = slots[i];
+        if (pools[s.m].length > 0 && riderActiveCount[s.m] < MAX_SLOTS_PER_RIDER && targetActiveCount[s.t] < MAX_SLOTS_PER_TARGET) {
+          c += 1;
+        }
+      }
+      return c;
     }
 
-    for (var hSlot = 0; hSlot < maxPoolLen; hSlot++) {
-      for (var rm = 0; rm < n; rm++) {
-        var pList = pools[rm];
-        if (!pList || hSlot >= pList.length) continue;
-        var heroName = pList[hSlot];
-        if ((riderHeroCount[rm][heroName] || 0) > 0) continue;
-        if (riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER) continue;
+    function dfs(idx, curScore, assigned, best){
+      steps += 1;
+      if (steps > stepLimit) return;
 
-        var bestTarget = -1;
-        var bestTargetScore = 999999999;
+      var ub = remUpperBound(idx);
+      if (curScore + ub * ASSIGN_WEIGHT >= best.score) return;
 
-        for (var rt = 0; rt < n; rt++) {
-          if (rt === rm) continue;
-          var keyT = String(rt);
-          if (gs[rm].planMap[keyT] !== undefined) continue;
-          if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
-          // Strictly avoid duplicate hero in the same target
-          if ((targetHeroCount[rt][heroName] || 0) > 0) continue;
-
-          var tLoad = targetActiveCount[rt];
-          var gUse = totalHeroUsage[heroName] || 0;
-          var scoreT = tLoad * 150 + gUse * 80;
-          if (scoreT < bestTargetScore) {
-            bestTargetScore = scoreT;
-            bestTarget = rt;
+      if (idx === slots.length) {
+        if (assigned > best.assigned || (assigned === best.assigned && curScore < best.score)) {
+          best.assigned = assigned;
+          best.score = curScore;
+          best.picks = [];
+          for (var i = 0; i < slots.length; i++) {
+            best.picks.push(slots[i].picked);
           }
         }
+        return;
+      }
 
-        if (bestTarget !== -1) {
-          gs[rm].planMap[String(bestTarget)] = heroName;
+      var sl = slots[idx];
+      var rm = sl.m;
+      var rt = sl.t;
+      var pList = pools[rm];
+      var opts = [];
+
+      if (pList && pList.length > 0 && riderActiveCount[rm] < MAX_SLOTS_PER_RIDER && targetActiveCount[rt] < MAX_SLOTS_PER_TARGET) {
+        for (var oi = 0; oi < pList.length; oi++) {
+          var hCand = pList[oi];
+          if (!(riderHeroCount[rm][hCand] > 0) && !(targetHeroCount[rt][hCand] > 0)) {
+            var gUse = totalHeroUsage[hCand] || 0;
+            var cost = ASSIGN_WEIGHT + gUse * 300 + riderActiveCount[rm] * 60 + oi * 10;
+            opts.push({ val: hCand, cost: cost, isAssign: true });
+          }
+        }
+      }
+
+      var noneCost = (pList && pList.length > 0) ? 500 : 0;
+      opts.push({ val: NONE_VAL, cost: noneCost, isAssign: false });
+      opts.sort(function(a, b){ return a.cost - b.cost; });
+
+      for (var ci = 0; ci < opts.length; ci++) {
+        var item = opts[ci];
+        sl.picked = item.val;
+        if (item.isAssign) {
           riderActiveCount[rm] += 1;
-          targetActiveCount[bestTarget] += 1;
-          riderHeroCount[rm][heroName] = (riderHeroCount[rm][heroName] || 0) + 1;
-          targetHeroCount[bestTarget][heroName] = (targetHeroCount[bestTarget][heroName] || 0) + 1;
-          totalHeroUsage[heroName] = (totalHeroUsage[heroName] || 0) + 1;
+          targetActiveCount[rt] += 1;
+          riderHeroCount[rm][item.val] = 1;
+          targetHeroCount[rt][item.val] = 1;
+          totalHeroUsage[item.val] = (totalHeroUsage[item.val] || 0) + 1;
+          dfs(idx + 1, curScore + item.cost, assigned + 1, best);
+          riderActiveCount[rm] -= 1;
+          targetActiveCount[rt] -= 1;
+          riderHeroCount[rm][item.val] = 0;
+          targetHeroCount[rt][item.val] = 0;
+          totalHeroUsage[item.val] -= 1;
+        } else {
+          dfs(idx + 1, curScore + item.cost, assigned, best);
         }
       }
     }
 
-    // Phase 2: Fill remaining unassigned slots with non-duplicating heroes where possible
-    var remainingSlots = [];
-    for (var m2 = 0; m2 < n; m2++) {
-      for (var t2 = 0; t2 < n; t2++) {
-        if (t2 === m2) continue;
-        var k2 = String(t2);
-        if (gs[m2].planMap[k2] === undefined) {
-          remainingSlots.push({ m: m2, t: t2, k: k2 });
+    if (slots.length > 0) {
+      var best = { score: 999999999, assigned: -1, picks: [] };
+      dfs(0, 0, 0, best);
+      for (var sIdx = 0; sIdx < slots.length; sIdx++) {
+        var sItem = slots[sIdx];
+        var chosen = best.picks[sIdx];
+        if (!chosen) chosen = NONE_VAL;
+        if (chosen !== NONE_VAL && (riderActiveCount[sItem.m] >= MAX_SLOTS_PER_RIDER || targetActiveCount[sItem.t] >= MAX_SLOTS_PER_TARGET || riderHeroCount[sItem.m][chosen] > 0 || targetHeroCount[sItem.t][chosen] > 0)) {
+          chosen = NONE_VAL;
         }
-      }
-    }
-
-    var orderedRem = [];
-    for (var rd = 0; rd < n; rd++) {
-      for (var mIdx = 0; mIdx < n; mIdx++) {
-        var tIdx = (mIdx + 1 + rd) % n;
-        if (tIdx === mIdx) continue;
-        for (var s0 = 0; s0 < remainingSlots.length; s0++) {
-          if (remainingSlots[s0].m === mIdx && remainingSlots[s0].t === tIdx) {
-            orderedRem.push(remainingSlots[s0]);
-          }
+        gs[sItem.m].planMap[sItem.k] = chosen;
+        if (chosen && chosen !== NONE_VAL) {
+          riderActiveCount[sItem.m] += 1;
+          targetActiveCount[sItem.t] += 1;
+          riderHeroCount[sItem.m][chosen] = 1;
+          targetHeroCount[sItem.t][chosen] = 1;
         }
-      }
-    }
-
-    for (var i = 0; i < orderedRem.length; i++) {
-      var sl = orderedRem[i];
-      var rm2 = sl.m;
-      var rt2 = sl.t;
-      var pList2 = pools[rm2];
-
-      if (!pList2 || pList2.length === 0 || riderActiveCount[rm2] >= MAX_SLOTS_PER_RIDER || targetActiveCount[rt2] >= MAX_SLOTS_PER_TARGET) {
-        gs[rm2].planMap[sl.k] = NONE_VAL;
-        continue;
-      }
-
-      var bestHero = null;
-      var bestScore = 999999999;
-
-      for (var ci = 0; ci < pList2.length; ci++) {
-        var cand = pList2[ci];
-        var tDup2 = targetHeroCount[rt2][cand] || 0;
-        var rDup2 = riderHeroCount[rm2][cand] || 0;
-        // Never allow same hero twice in the same target
-        if (tDup2 > 0) continue;
-
-        var gUse2 = totalHeroUsage[cand] || 0;
-        var score2 = ci * 15 + gUse2 * 100 + rDup2 * 500;
-        if (score2 < bestScore) {
-          bestScore = score2;
-          bestHero = cand;
-        }
-      }
-
-      if (bestHero) {
-        gs[rm2].planMap[sl.k] = bestHero;
-        riderActiveCount[rm2] += 1;
-        targetActiveCount[rt2] += 1;
-        riderHeroCount[rm2][bestHero] = (riderHeroCount[rm2][bestHero] || 0) + 1;
-        targetHeroCount[rt2][bestHero] = (targetHeroCount[rt2][bestHero] || 0) + 1;
-        totalHeroUsage[bestHero] = (totalHeroUsage[bestHero] || 0) + 1;
-      } else {
-        gs[rm2].planMap[sl.k] = NONE_VAL;
       }
     }
   }
