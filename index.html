@@ -10,7 +10,15 @@ body{margin:0;background:#eceff4;color:#1d2633;font-family:sans-serif;padding:16
 .row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;font-weight:700}
 button.on{background:#263241;color:#fff;border-color:#263241}
+button.guide-btn{background:#eef3fa;color:#263241;border-color:#b8c6db}
+button.guide-btn.on{background:#34495e;color:#fff;border-color:#34495e}
 .box{background:#fff;border-radius:12px;padding:14px;display:grid;gap:8px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.guide-box{background:#fff;border:2px solid #9fb0c7;border-radius:12px;padding:14px;display:grid;gap:10px;box-shadow:0 6px 18px rgba(29,38,51,.12)}
+.guide-top{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #e2e7f0;padding-bottom:8px}
+.guide-title{font-size:15px;font-weight:700;color:#1d2633}
+.guide-sec{background:#f7f9fc;border:1px solid #e2e7f0;border-radius:10px;padding:10px;display:grid;gap:4px;font-size:13px;line-height:1.55}
+.guide-sec-title{font-weight:700;color:#263241;margin-bottom:2px}
+.guide-warn{background:#fff5f4;border:1px solid #e08a82;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;color:#b4433a;line-height:1.5}
 .head{background:#263241;color:#fff;margin:-14px -14px 4px;padding:10px 12px;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center}
 .head input{flex:1;background:transparent;border:0;border-bottom:1px dashed #aaa;color:#fff;font-size:15px;font-weight:700;padding:4px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -41,6 +49,7 @@ try {
   var view = "edit";
   var cur = 0;
   var showTextBox = false;
+  var showGuide = false;
   var statusMsg = "";
   var syncTimer = null;
   var isPulling = false;
@@ -533,6 +542,42 @@ try {
     return '<select class="sel" onchange="window.__setManual(' + m + ',' + t + ',this.value)">' + opts.join("") + '</select>';
   }
 
+  function renderGuidePopup(){
+    if (!showGuide) return "";
+    var out = "";
+    out += '<div class="guide-box" id="guidePopup">';
+    out += '<div class="guide-top">';
+    out += '<span class="guide-title">\u{1F43B} \u718A\u7F60\u96C6\u7D50\u306E\u4E57\u308A\u82F1\u96C4</span>';
+    out += '<button type="button" onclick="window.__toggleGuide()">\u9589\u3058\u308B</button>';
+    out += '</div>';
+
+    out += '<div class="guide-sec">';
+    out += '<div class="guide-sec-title">\u2B07 \u7B2C1\u9060\u5F81\u30B9\u30AD\u30EB Lv5 \u306E\u52B9\u679C</div>';
+    out += '<div>\u30FB\u30B8\u30A7\u30B7\u30FC\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
+    out += '<div>\u30FB\u30B8\u30E3\u30BB\u30EB\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
+    out += '<div>\u30FB\u30BD\u30E6\u30F3\uFF1A\u653B\u6483\u529B 25% UP</div>';
+    out += '<div>\u30FB\u30B8\u30A7\u30ED\u30CB\u30E2\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
+    out += '<div>\u30FB\u30EC\u30A4\u30CA\uFF1A\u4E0E\u30C0\u30E1 30% UP</div>';
+    out += '</div>';
+
+    out += '<div class="guide-sec">';
+    out += '<div class="guide-sec-title">\u2B06 \u306B\u7121\u3044\u5834\u5408\u306F\u4E0B\u8A18\u304B\u3089</div>';
+    out += '<div>\u30FB\u30DF\u30A2\uFF1A50% \u78BA\u7387\u3067 50% \u30C0\u30E1 UP</div>';
+    out += '<div>\u30FB\u30EA\u30AA\u30F3\uFF1A40% \u78BA\u7387\u3067 50% \u30C0\u30E1 UP</div>';
+    out += '<div>\u30FB\u30B0\u30A8\u30F3\uFF1A\u6575\u306E\u88AB\u30C0\u30E1 25% UP</div>';
+    out += '<div class="guide-warn">\u26A0\uFE0F \u30B0\u30A8\u30F3\u306F\u96C6\u7D50\u4E3B\u3068\u88AB\u3063\u3066\u3044\u306A\u3044\u4E8B</div>';
+    out += '</div>';
+
+    out += '<div class="guide-sec">';
+    out += '<div class="guide-sec-title">\u6B21\u70B9\u3068\u3057\u3066\u2026</div>';
+    out += '<div>\u30FB\u30D5\u30EC\u30F3\u30C0\u30FC / \u30A2\u30ED\u30F3\u30BE \u7B49</div>';
+    out += '<div class="guide-warn">\u26A0\uFE0F \u53F3\u4E0A\u30B9\u30AD\u30EB\u304C\u653B\u6483UP\u30FB\u30C0\u30E1UP\u7CFB\u306E\u82F1\u96C4\u306E\u307F\u4F7F\u7528</div>';
+    out += '</div>';
+
+    out += '</div>';
+    return out;
+  }
+
   function draw(){
     if (!root) return;
     if (!db || !db.length) db = cloneDef();
@@ -546,8 +591,11 @@ try {
     h += '<button type="button" class="' + (view === "plan" ? "on" : "") + '" onclick="window.__setView(\'plan\')">\u7DE8\u6210</button>';
     h += '<button type="button" onclick="window.__textBtn()">\u30C6\u30AD\u30B9\u30C8\u5316</button>';
     h += '<button type="button" onclick="window.__pull()">\u6700\u65B0\u3092\u53D6\u5F97</button>';
+    h += '<button type="button" class="guide-btn ' + (showGuide ? "on" : "") + '" onclick="window.__toggleGuide()">' + (showGuide ? "\u65E9\u898B\u8868\u3092\u9589\u3058\u308B" : "\u4E57\u308A\u82F1\u96C4\u65E9\u898B\u8868") + '</button>';
     h += '<span class="msg" id="statusBox">' + esc(statusMsg) + '</span>';
     h += '</div>';
+
+    h += renderGuidePopup();
 
     if (showTextBox) {
       h += '<div class="box"><div class="lbl">\u30C6\u30AD\u30B9\u30C8\u51FA\u529B</div><textarea class="copy-area" id="plainTextBox" readonly>' + esc(makeText()) + '</textarea></div>';
@@ -666,6 +714,10 @@ try {
     if (!db[cur]) return;
     ensurePlan(db[cur], true);
     save(true, true);
+  };
+  window.__toggleGuide = function(){
+    showGuide = !showGuide;
+    draw();
   };
   window.__textBtn = function(){
     var txt = makeText();
