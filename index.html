@@ -28,11 +28,11 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 </style>
 </head>
 <body>
-<div class="wrap" id="root">読み込み中...</div>
+<div class="wrap" id="root"></div>
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v13";
+  var SK = "kumawana_v14";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -72,13 +72,9 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   }
 
   var db = fix(def);
-  var hasLocalCache = false;
   try {
     var sv = localStorage.getItem(SK);
-    if (sv) {
-      db = fix(JSON.parse(sv));
-      hasLocalCache = true;
-    }
+    if (sv) db = fix(JSON.parse(sv));
   } catch(e){}
 
   function esc(v){
@@ -93,13 +89,11 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   }
 
   function saveLocalOnly(){
-    hasLocalCache = true;
     try { localStorage.setItem(SK, JSON.stringify(db)); } catch(e){}
     setStatus("入力中（端末に保存済み）");
   }
 
   function pushToGas(){
-    hasLocalCache = true;
     try { localStorage.setItem(SK, JSON.stringify(db)); } catch(e){}
     if (!GAS) { setStatus("端末に保存しました"); return; }
     setStatus("共有保存中...");
@@ -116,7 +110,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   }
 
   function save(sync, redraw){
-    hasLocalCache = true;
     try { localStorage.setItem(SK, JSON.stringify(db)); } catch(e){}
     if (redraw) draw();
     clearTimeout(syncTimer);
@@ -127,13 +120,17 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     }
   }
 
+  function fetchWithTimeout(url, ms){
+    if (typeof AbortController === "undefined") return fetch(url);
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, ms || 6000);
+    return fetch(url, { signal: ctrl.signal }).finally(function(){ clearTimeout(timer); });
+  }
+
   function pull(isInitial){
-    if (!GAS) {
-      draw();
-      return;
-    }
+    if (!GAS) return;
     if (!isInitial) setStatus("最新を取得中...");
-    fetch(GAS + "?t=" + Date.now())
+    fetchWithTimeout(GAS + "?t=" + Date.now(), 6000)
       .then(function(r){
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.text();
@@ -142,19 +139,17 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         var j = JSON.parse(txt);
         if (j && j.ok && Array.isArray(j.data) && j.data.length) {
           db = fix(j.data);
-          hasLocalCache = true;
           if (cur >= db.length) cur = 0;
           try { localStorage.setItem(SK, JSON.stringify(db)); } catch(e){}
           draw();
           setStatus(isInitial ? "" : "最新を反映しました");
         } else {
-          draw();
           setStatus(isInitial ? "" : "共有データはまだ空です");
         }
       })
       .catch(function(err){
-        draw();
-        setStatus("取得に失敗しました（" + (err && err.message ? err.message : "GAS公開設定を確認") + "）");
+        var reason = (err && err.name === "AbortError") ? "通信タイムアウト" : (err && err.message ? err.message : "GAS公開設定を確認");
+        setStatus(isInitial ? "" : "取得に失敗しました（" + reason + "）");
       });
   }
 
@@ -498,9 +493,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 
   window.__pull = function(){ pull(false); };
 
-  if (hasLocalCache || !GAS) {
-    draw();
-  }
+  draw();
   pull(true);
 })();
 </script>
