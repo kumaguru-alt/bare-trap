@@ -14,6 +14,7 @@ button{font:inherit;cursor:pointer;border-radius:10px;padding:8px 12px;border:1p
 button.on{background:#263241;color:#fff;border-color:#263241}
 button.sub{background:#eef4fb;color:#24578a;border-color:#b8cde3}
 button.danger{background:#fff;color:#b4433a;border-color:#e5b4b0}
+button.mini{padding:4px 8px;font-size:11px;border-radius:7px}
 .box{background:#fff;border-radius:14px;padding:13px;display:grid;gap:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
 .head{background:#263241;color:#fff;margin:-13px -13px 2px;padding:10px 13px;border-radius:14px 14px 0 0;display:flex;gap:8px;align-items:center}
 .head input{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px dashed rgba(255,255,255,.6);color:#fff;font-size:15px;font-weight:700;padding:4px 2px}
@@ -70,16 +71,14 @@ window.onerror = function(msg, url, line){
 
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var KEY = "kuma_6squad_hero_v10";
+  var KEY = "kuma_6squad_hero_v11";
 
-  // 乗りの第1英雄専用（集結主の英雄には入れない）
   var RIDE_ONLY = {
     "ジェシー": true,
     "ジャセル": true,
     "ソユン": true
   };
 
-  // 日本版『ホワイトアウト・サバイバル』英雄一覧（名前・兵種・役割タグ・基礎評価）
   var HEROES = [
     ["ジェシー","槍兵","乗り専用・与ダメUP",98],
     ["ジャセル","弓兵","乗り専用・与ダメUP",98],
@@ -110,7 +109,6 @@ window.onerror = function(msg, url, line){
     ["ジーナ","弓兵","野獣向け",34]
   ];
 
-  // 重複・英語表記を日本版へ統合するマップ
   var NAME_ALIAS = {
     "ヘクター": "ヘクトー",
     "アフモス": "アクモス",
@@ -118,6 +116,9 @@ window.onerror = function(msg, url, line){
     "リン": "リンセツ",
     "ブラッドリー": "ブレッドリー"
   };
+
+  var BASE_SET = {};
+  for (var bi = 0; bi < HEROES.length; bi++) BASE_SET[HEROES[bi][0]] = true;
 
   var state = {
     tab: "input",
@@ -159,17 +160,23 @@ window.onerror = function(msg, url, line){
   function makePlayer(name){
     var hmap = {};
     for (var i = 0; i < HEROES.length; i++) hmap[HEROES[i][0]] = makeH(false,0,0);
-    return { name: tr(name) || "プレイヤー1", hmap: hmap, custom: [], plan: null };
+    return { name: tr(name) || "プレイヤー1", hmap: hmap, custom: [], hidden: [], plan: null };
   }
   function normPlayer(raw){
     var p = makePlayer((raw && (raw.name || raw.leader)) || "プレイヤー1");
     if (!raw || typeof raw !== "object") return p;
+    if (raw.hidden && typeof raw.hidden.length === "number") {
+      for (var hi = 0; hi < raw.hidden.length; hi++) {
+        var hn = canonName(raw.hidden[hi]);
+        if (hn && idxInArr(p.hidden, hn) < 0) p.hidden.push(hn);
+      }
+    }
     if (raw.custom && typeof raw.custom.length === "number") {
       for (var c = 0; c < raw.custom.length; c++) {
         var cn = canonName(raw.custom[c]);
-        if (cn && !p.hmap[cn] && idxInArr(p.custom, cn) < 0) {
+        if (cn && !BASE_SET[cn] && idxInArr(p.custom, cn) < 0) {
           p.custom.push(cn);
-          p.hmap[cn] = makeH(false,0,0);
+          if (!p.hmap[cn]) p.hmap[cn] = makeH(false,0,0);
         }
       }
     }
@@ -180,10 +187,8 @@ window.onerror = function(msg, url, line){
         var st = src[k];
         var ck = canonName(k);
         if (!ck) continue;
-        if (!p.hmap[ck]) {
-          p.hmap[ck] = makeH(false,0,0);
-          if (idxInArr(p.custom, ck) < 0) p.custom.push(ck);
-        }
+        if (!BASE_SET[ck] && idxInArr(p.custom, ck) < 0) p.custom.push(ck);
+        if (!p.hmap[ck]) p.hmap[ck] = makeH(false,0,0);
         if (st && typeof st === "object") {
           var prev = p.hmap[ck];
           p.hmap[ck] = makeH(
@@ -209,7 +214,7 @@ window.onerror = function(msg, url, line){
   }
 
   function loadStore(){
-    var keys = [KEY, "kuma_6squad_hero_v9", "kuma_6squad_hero_v8", "kuma_6squad_hero_v7", "kuma_6squad_hero_v6", "kuma_6squad_hero_v5", "kuma_6squad_hero_v4", "kuma_6squad_hero_db_v3"];
+    var keys = [KEY, "kuma_6squad_hero_v10", "kuma_6squad_hero_v9", "kuma_6squad_hero_v8", "kuma_6squad_hero_v7", "kuma_6squad_hero_v6", "kuma_6squad_hero_v5", "kuma_6squad_hero_v4", "kuma_6squad_hero_db_v3"];
     for (var ki = 0; ki < keys.length; ki++) {
       try {
         if (typeof localStorage === "undefined") break;
@@ -278,12 +283,47 @@ window.onerror = function(msg, url, line){
   function getAllHeroes(p){
     var list = [];
     for (var i = 0; i < HEROES.length; i++) {
-      list.push({ name: HEROES[i][0], type: HEROES[i][1], buff: HEROES[i][2], base: HEROES[i][3] });
+      var hn = HEROES[i][0];
+      if (idxInArr(p.hidden, hn) >= 0) continue;
+      list.push({ name: hn, type: HEROES[i][1], buff: HEROES[i][2], base: HEROES[i][3], isCustom: false });
     }
     for (var c = 0; c < p.custom.length; c++) {
-      list.push({ name: p.custom[c], type: "追加", buff: "自由入力", base: 65 });
+      var cn = p.custom[c];
+      if (BASE_SET[cn] || idxInArr(p.hidden, cn) >= 0) continue;
+      list.push({ name: cn, type: "追加", buff: "自由入力", base: 65, isCustom: true });
     }
     return list;
+  }
+
+  function removeHero(p, heroName){
+    if (!heroName) return;
+    if (idxInArr(p.hidden, heroName) < 0) p.hidden.push(heroName);
+    var nextCustom = [];
+    for (var i = 0; i < p.custom.length; i++) {
+      if (p.custom[i] !== heroName) nextCustom.push(p.custom[i]);
+    }
+    p.custom = nextCustom;
+    if (p.hmap[heroName]) p.hmap[heroName].owned = false;
+    if (p.plan) {
+      if (p.plan.rally) {
+        for (var r = 0; r < p.plan.rally.length; r++) {
+          if (p.plan.rally[r] === heroName) p.plan.rally[r] = "";
+        }
+      }
+      if (p.plan.joiners) {
+        for (var j = 0; j < p.plan.joiners.length; j++) {
+          if (p.plan.joiners[j] && p.plan.joiners[j].hero === heroName) p.plan.joiners[j].hero = "";
+        }
+      }
+    }
+  }
+
+  function restoreHidden(p){
+    p.hidden = [];
+    for (var i = 0; i < HEROES.length; i++) {
+      var hn = HEROES[i][0];
+      if (!p.hmap[hn]) p.hmap[hn] = makeH(false,0,0);
+    }
   }
 
   function getOwnedList(p){
@@ -416,9 +456,15 @@ window.onerror = function(msg, url, line){
     h += '<div class="head"><b>プレイヤー名</b><input id="pName" value="' + esc(p.name) + '" placeholder="名前を入力">';
     if (state.players.length > 1) h += '<button type="button" class="danger" data-act="delP">削除</button>';
     h += '</div>';
-    h += '<div class="row" style="justify-content:space-between"><span class="lbl">所持チェック：' + cnt + ' / ' + all.length + '人</span><button type="button" class="' + (state.ownedOnly ? "on" : "") + '" data-act="filter">' + (state.ownedOnly ? "所持のみ表示中" : "所持のみ絞り込み") + '</button></div>';
+    h += '<div class="row" style="justify-content:space-between"><span class="lbl">表示英雄：' + all.length + '人（所持 ' + cnt + '人）</span>';
+    h += '<div class="row">';
+    if (p.hidden && p.hidden.length > 0) {
+      h += '<button type="button" class="sub" data-act="restoreH">削除済みを戻す(' + p.hidden.length + ')</button>';
+    }
+    h += '<button type="button" class="' + (state.ownedOnly ? "on" : "") + '" data-act="filter">' + (state.ownedOnly ? "所持のみ表示中" : "所持のみ絞り込み") + '</button>';
+    h += '</div></div>';
     h += '<div class="row"><input class="in" style="flex:1" id="cDraft" placeholder="一覧にない英雄名を追加" value="' + esc(state.customDraft) + '"><button type="button" class="sub" data-act="addC">+ 追加</button></div>';
-    h += '<div class="subtxt">※ ジェシー・ジャセル・ソユンは参加（乗り）の第1英雄専用として編成されます。</div>';
+    h += '<div class="subtxt">※ ジェシー・ジャセル・ソユンは参加（乗り）の第1英雄専用として編成されます。不要な英雄は右上の「削除」から外せます。</div>';
 
     for (var k = 0; k < all.length; k++) {
       var item = all[k];
@@ -428,7 +474,7 @@ window.onerror = function(msg, url, line){
       var isBuff = (!isRide && item.buff.indexOf("UP") >= 0);
       h += '<div class="hcard ' + (st.owned ? "owned" : "") + '">';
       h += '<div class="htop"><label class="hchk"><input type="checkbox" class="js-own" data-h="' + esc(item.name) + '" ' + (st.owned ? "checked" : "") + '><span>' + esc(item.name) + '</span></label>';
-      h += '<div class="row"><span class="tag">' + esc(item.type) + '</span><span class="tag ' + (isRide ? "ride" : (isBuff ? "buff" : "")) + '">' + esc(item.buff) + '</span></div></div>';
+      h += '<div class="row"><span class="tag">' + esc(item.type) + '</span><span class="tag ' + (isRide ? "ride" : (isBuff ? "buff" : "")) + '">' + esc(item.buff) + '</span><button type="button" class="danger mini" data-act="delH" data-h="' + esc(item.name) + '">削除</button></div></div>';
 
       h += '<div class="ctrl2">';
       h += '<div class="cbox"><div class="clbl">星数（★' + st.stars + '）</div><div class="pills">';
@@ -540,8 +586,30 @@ window.onerror = function(msg, url, line){
     else if (act === "addC") {
       var cn = canonName(state.customDraft);
       if (!cn) return;
-      if (!p.hmap[cn]) { p.custom.push(cn); p.hmap[cn] = makeH(true,3,3); } else { p.hmap[cn].owned = true; }
+      if (!BASE_SET[cn] && idxInArr(p.custom, cn) < 0) p.custom.push(cn);
+      var hidIdx = idxInArr(p.hidden, cn);
+      if (hidIdx >= 0) {
+        var nextHid = [];
+        for (var hi = 0; hi < p.hidden.length; hi++) if (hi !== hidIdx) nextHid.push(p.hidden[hi]);
+        p.hidden = nextHid;
+      }
+      if (!p.hmap[cn]) p.hmap[cn] = makeH(true,3,3);
+      else p.hmap[cn].owned = true;
       state.customDraft = ""; p.plan = makeAutoPlan(p); saveStore(true); render();
+    }
+    else if (act === "delH") {
+      removeHero(p, hn);
+      p.plan = makeAutoPlan(p);
+      saveStore(true);
+      render();
+      setStatus(hn + " を削除しました");
+    }
+    else if (act === "restoreH") {
+      restoreHidden(p);
+      p.plan = makeAutoPlan(p);
+      saveStore(true);
+      render();
+      setStatus("削除済みを戻しました");
     }
     else if (act === "star") {
       if (!p.hmap[hn]) p.hmap[hn] = makeH(true,0,0);
