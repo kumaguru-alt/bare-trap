@@ -134,6 +134,14 @@ try {
     }
   }
 
+  function extractSheets(j){
+    if (!j) return null;
+    if (typeof j.length === "number" && j.length > 0) return j;
+    if (j.data && typeof j.data.length === "number" && j.data.length > 0) return j.data;
+    if (j.data && j.data.data && typeof j.data.data.length === "number" && j.data.data.length > 0) return j.data.data;
+    return null;
+  }
+
   function pull(silent){
     if (!GAS || typeof fetch === "undefined") {
       if (!silent) setStatus("\u901A\u4FE1\u975E\u5BFE\u5FDC");
@@ -159,8 +167,9 @@ try {
           done = true;
           clearTimeout(timer);
           var j = JSON.parse(txt);
-          if (j && j.ok && j.data && typeof j.data.length === "number" && j.data.length > 0) {
-            db = j.data;
+          var list = extractSheets(j);
+          if (list) {
+            db = list;
             if (cur >= db.length) cur = 0;
             draw();
             setStatus(silent ? "" : "\u53CD\u6620\u5B8C\u4E86");
@@ -550,6 +559,7 @@ try {
   window.__pull = function(){ pull(false); };
 
   draw();
+  pull(true);
 } catch(err) {
   var b = document.getElementById("bootBox") || document.getElementById("root");
   if (b) b.innerHTML = "ERR: " + (err && err.message ? err.message : String(err));
