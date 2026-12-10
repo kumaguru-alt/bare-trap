@@ -381,17 +381,28 @@ try {
       }
     }
 
-    slots.sort(function(a, b){
-      if (a.poolLen > 0 && b.poolLen === 0) return -1;
-      if (a.poolLen === 0 && b.poolLen > 0) return 1;
-      if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
-      if (a.t !== b.t) return a.t - b.t;
-      return a.m - b.m;
-    });
+    var slotOrder = [];
+    var maxRounds = Math.max(n, 1);
+    for (var rd = 0; rd < maxRounds; rd++) {
+      for (var mIdx = 0; mIdx < n; mIdx++) {
+        var countForM = 0;
+        for (var sIdx0 = 0; sIdx0 < slots.length; sIdx0++) {
+          if (slots[sIdx0].m === mIdx) {
+            if (countForM === rd) {
+              slotOrder.push(slots[sIdx0]);
+            }
+            countForM += 1;
+          }
+        }
+      }
+    }
+    slots = slotOrder;
 
     function stepCost(rm, rt, cand, ci){
       if (cand === NONE_VAL) {
-        return pools[rm].length === 0 ? 5 : 8000;
+        if (pools[rm].length === 0) return 5;
+        if (riderActiveCount[rm] === 0) return 25000;
+        return 7000;
       }
       var rAct = riderActiveCount[rm];
       var tAct = targetActiveCount[rt];
@@ -400,12 +411,12 @@ try {
       var cost = ci * 15;
       if (rAct >= MAX_SLOTS_PER_RIDER) cost += 100000;
       if (tAct >= MAX_SLOTS_PER_TARGET) cost += 100000;
-      if (tH >= 1) cost += 2600 * tH;
-      if (rH >= 1) cost += 1800 * rH;
+      if (tH >= 1) cost += 2400 * tH;
+      if (rH >= 1) cost += 1600 * rH;
       return cost;
     }
 
-    var stepLimit = 220000;
+    var stepLimit = 400000;
     var steps = 0;
 
     function solveSlots(idx, curScore, bestState){
