@@ -49,11 +49,29 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
 </style>
 </head>
 <body>
-<div class="wrap" id="app"></div>
+<div class="wrap" id="app">
+  <h1>熊罠 英雄入力＆6編成</h1>
+  <div class="row">
+    <button type="button" class="on">1. 英雄入力</button>
+    <button type="button">2. 熊罠6編成</button>
+  </div>
+  <div class="box">
+    <div class="head"><b>プレイヤー名</b><input value="プレイヤー1"></div>
+    <div class="subtxt">読み込み中です...</div>
+  </div>
+</div>
 <script>
+window.onerror = function(msg, url, line){
+  var el = document.getElementById("app");
+  if (el) {
+    el.innerHTML = '<h1>熊罠 英雄入力＆6編成</h1><div class="box"><div class="warn">エラー: ' + String(msg) + ' (行:' + String(line) + ')</div></div>';
+  }
+  return false;
+};
+
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var KEY = "kuma_6squad_hero_v13";
+  var KEY = "kuma_6squad_hero_v14";
 
   var RIDE_ONLY = {
     "ジェシー": true,
@@ -214,7 +232,7 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
   };
 
   function loadLocal(){
-    var keys = [KEY, "kuma_6squad_hero_v12", "kuma_6squad_hero_v11", "kuma_6squad_hero_v10", "kuma_6squad_hero_v9", "kuma_6squad_hero_v8", "kuma_6squad_hero_v7", "kuma_6squad_hero_v6", "kuma_6squad_hero_v5", "kuma_6squad_hero_v4", "kuma_6squad_hero_db_v3"];
+    var keys = [KEY, "kuma_6squad_hero_v13", "kuma_6squad_hero_v12", "kuma_6squad_hero_v11", "kuma_6squad_hero_v10", "kuma_6squad_hero_v9", "kuma_6squad_hero_v8", "kuma_6squad_hero_v7", "kuma_6squad_hero_v6", "kuma_6squad_hero_v5", "kuma_6squad_hero_v4", "kuma_6squad_hero_db_v3"];
     for (var i = 0; i < keys.length; i++) {
       try {
         if (typeof localStorage === "undefined") break;
@@ -385,4 +403,45 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
     var join1Sorted = owned.slice(0).sort(function(a,b){ return b.joinSc - a.joinSc; });
     var joiners = [];
     for (var j = 0; j < 5; j++) {
-      joiners.push({ name: "参加者" + (
+      joiners.push({ name: "参加者" + (j + 1), heroes: [pickNext(join1Sorted, used), "", ""] });
+    }
+
+    var subSorted = owned.slice(0).sort(function(a,b){ return b.subSc - a.subSc; });
+    for (var slot = 1; slot <= 2; slot++) {
+      for (var k = 0; k < 5; k++) {
+        joiners[k].heroes[slot] = pickNext(subSorted, used);
+      }
+    }
+
+    return { leader: tr(p.name) || "集結主", rally: rally, joiners: joiners };
+  }
+
+  function ensurePlan(p, force){
+    if (!p.plan || force) p.plan = makeAutoPlan(p);
+    if (!p.plan.rally || p.plan.rally.length < 3) p.plan.rally = ["","",""];
+    if (!p.plan.joiners || p.plan.joiners.length < 5) {
+      p.plan.joiners = [];
+      for (var i = 0; i < 5; i++) p.plan.joiners.push(makeJoiner(i, "", "", ""));
+    } else {
+      for (var n = 0; n < 5; n++) p.plan.joiners[n] = normJoiner(p.plan.joiners[n], n);
+    }
+    return p.plan;
+  }
+
+  function makeText(p){
+    var pl = ensurePlan(p, false);
+    var lines = ["【熊罠6編成：" + (tr(p.name) || "プレイヤー") + "】"];
+    lines.push("■ 集結1（" + (tr(pl.leader) || "集結主") + "）");
+    lines.push("  ・英雄1: " + (pl.rally[0] || "未設定"));
+    lines.push("  ・英雄2: " + (pl.rally[1] || "未設定"));
+    lines.push("  ・英雄3: " + (pl.rally[2] || "未設定"));
+    lines.push("■ 参加編成（5枠・各3人）");
+    for (var i = 0; i < 5; i++) {
+      var jx = pl.joiners[i];
+      lines.push("  " + (i + 1) + ". " + (tr(jx.name) || ("参加者" + (i + 1))) + " ： 第1 " + (jx.heroes[0] || "未設定") + " / 第2 " + (jx.heroes[1] || "未設定") + " / 第3 " + (jx.heroes[2] || "未設定"));
+    }
+    return lines.join("\n");
+  }
+
+  function selHtml(curVal, owned, usedMap, role, idx, slot){
+    var opts = ['<option value=""
