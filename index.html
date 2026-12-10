@@ -8,7 +8,7 @@
 body{margin:0;background:#eceff4;color:#1d2633;font-family:sans-serif;padding:16px}
 .wrap{max-width:760px;margin:0 auto;display:grid;gap:14px}
 .row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button,a.btn{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;font-weight:700;text-decoration:none;color:#1d2633;display:inline-block}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;font-weight:700}
 button.on{background:#263241;color:#fff;border-color:#263241}
 .box{background:#fff;border-radius:12px;padding:14px;display:grid;gap:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
 .head{background:#263241;color:#fff;margin:-14px -14px 4px;padding:12px 14px;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center}
@@ -25,7 +25,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 .none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
 .msg{font-size:12px;color:#5c6678}
 .copy-area{width:100%;min-height:140px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fbfcfe;box-sizing:border-box}
-.ext-guide{border:1px solid #b8cae6;background:#f4f8ff;border-radius:12px;padding:12px 14px;display:grid;gap:8px;font-size:13px}
 </style>
 </head>
 <body>
@@ -33,14 +32,13 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v16";
+  var SK = "kumawana_v17";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
   var statusText = "";
   var showTextBox = false;
-  var showExtGuide = false;
   var syncTimer = null;
   var memStore = null;
 
@@ -364,21 +362,6 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
     return '<select class="sel" onchange="window.__setManual(' + m + ',' + t + ',this.value)">' + opts.join('') + '</select>';
   }
 
-  function renderExtGuide(){
-    if (!showExtGuide) return "";
-    var url = location.href;
-    return '<div class="ext-guide">' +
-      '<div><b>デフォルトブラウザで開くには：</b></div>' +
-      '<div>・<b>Android</b>：ボタンでChrome等のデフォルトブラウザ起動を試行します。</div>' +
-      '<div>・<b>iPhone（Discord内ブラウザ）</b>：外部スキームが制限されることがあるため、下のURLをコピーしてSafari/Chromeに貼り付けるか、画面右上の「…」や共有ボタンからブラウザで開いてください。</div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-        '<input class="in" style="flex:1;min-width:180px" readonly value="' + esc(url) + '" id="pageUrlInput">' +
-        '<button type="button" onclick="window.__copyPageUrl()">URLをコピー</button>' +
-        '<button type="button" onclick="window.__closeExtGuide()">閉じる</button>' +
-      '</div>' +
-    '</div>';
-  }
-
   function draw(){
     try {
       if (cur >= db.length) cur = 0;
@@ -389,10 +372,8 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       h += '<button type="button" class="'+(view==="list"?"on":"")+'" onclick="window.__setView(\'list\')">一覧</button>';
       h += '<button type="button" class="'+(view==="plan"?"on":"")+'" onclick="window.__setView(\'plan\')">編成</button>';
       h += '<button type="button" onclick="window.__pull()">↻ 最新を取得</button>';
-      h += '<button type="button" onclick="window.__openDefaultBrowser()">外部ブラウザで開く</button>';
       h += '<span class="msg" id="statusMsg">'+esc(statusText)+'</span>';
       h += '</div>';
-      h += renderExtGuide();
 
       if (view === "edit") {
         h += '<div class="row-tabs">';
@@ -438,183 +419,4 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
         var p = calc(sh);
         h += '<div class="row-tabs">';
         db.forEach(function(s,i){
-          h += '<button type="button" class="'+(i===cur?"on":"")+'" onclick="window.__setSheet('+i+')">'+esc(s.name)+'</button>';
-        });
-        h += '<button type="button" onclick="window.__resetAuto()">↻ 自動編成し直す</button>';
-        h += '</div>';
-
-        h += '<h3 style="margin:0">'+esc(sh.name)+' ① 乗り先ごとの乗り手</h3>';
-        p.names.forEach(function(tn, ti){
-          h += '<div class="box"><b>乗り先：'+esc(tn)+'</b>';
-          if (!p.byT[ti].length) {
-            h += '<div class="card-item">他の集結主がいません</div>';
-          }
-          p.byT[ti].forEach(function(x){
-            var cls = x.dup ? ' dup' : (x.isNone ? ' none-item' : '');
-            var badge = x.dup ? ' <span class="warn-txt">※この熊罠内で被りあり</span>' : (x.isNone ? ' <span class="none-txt">※候補なし</span>' : '');
-            h += '<div class="card-item'+cls+'">';
-            h += '<div>乗り手：<b>'+esc(x.who)+'</b>'+badge+'</div>';
-            h += renderSelect(x.m, x.t, x.rawHero, x.pool);
-            h += '</div>';
-          });
-          h += '</div>';
-        });
-
-        h += '<h3 style="margin:6px 0 0">'+esc(sh.name)+' ② 集結主ごとの乗り先と英雄</h3>';
-        p.names.forEach(function(rn, ri){
-          h += '<div class="box"><b>乗り手：'+esc(rn)+'</b>';
-          if (!p.byR[ri].length) {
-            h += '<div class="card-item">乗り先がありません</div>';
-          }
-          p.byR[ri].forEach(function(x){
-            var cls = x.dup ? ' dup' : (x.isNone ? ' none-item' : '');
-            var badge = x.dup ? ' <span class="warn-txt">※この熊罠内で被りあり</span>' : (x.isNone ? ' <span class="none-txt">※候補なし</span>' : '');
-            h += '<div class="card-item'+cls+'">';
-            h += '<div>乗り先：<b>'+esc(x.who)+'</b>'+badge+'</div>';
-            h += renderSelect(x.m, x.t, x.rawHero, x.pool);
-            h += '</div>';
-          });
-          h += '</div>';
-        });
-        h += renderTextFooter();
-      }
-
-      root.innerHTML = h;
-    } catch(e){
-      root.innerHTML = '<div class="box"><b>表示エラーが発生しました</b><div class="msg">' + esc(e && e.message ? e.message : "") + '</div></div>';
-    }
-  }
-
-  window.__openDefaultBrowser = function(){
-    var url = location.href;
-    var ua = navigator.userAgent || "";
-    var isAndroid = /Android/i.test(ua);
-    var isIOS = /iPhone|iPad|iPod/i.test(ua);
-
-    if (isAndroid) {
-      var noProto = url.replace(/^https?:\/\//i, "");
-      var scheme = /^https:/i.test(url) ? "https" : "http";
-      var intentUrl = "intent://" + noProto + "#Intent;scheme=" + scheme + ";action=android.intent.action.VIEW;end";
-      showExtGuide = true;
-      draw();
-      try {
-        location.href = intentUrl;
-      } catch(e){}
-      return;
-    }
-
-    if (isIOS) {
-      showExtGuide = true;
-      draw();
-      try {
-        window.open(url, "_blank");
-      } catch(e){}
-      return;
-    }
-
-    showExtGuide = true;
-    draw();
-    try {
-      window.open(url, "_blank", "noopener");
-    } catch(e){}
-  };
-
-  window.__closeExtGuide = function(){
-    showExtGuide = false;
-    draw();
-  };
-
-  window.__copyPageUrl = function(){
-    var url = location.href;
-    var inp = document.getElementById("pageUrlInput");
-    if (inp) {
-      try { inp.focus(); inp.select(); } catch(e){}
-    }
-    var ok = function(){ setStatus("URLをコピーしました"); };
-    var ng = function(){
-      try {
-        if (inp && document.execCommand && document.execCommand("copy")) ok();
-        else setStatus("URL欄を選択してコピーしてください");
-      } catch(e){
-        setStatus("URL欄を選択してコピーしてください");
-      }
-    };
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(ok, ng);
-      } else {
-        ng();
-      }
-    } catch(e){
-      ng();
-    }
-  };
-
-  window.__setView = function(v){ view = v; showTextBox = false; draw(); pull(false); };
-  window.__setSheet = function(i){ cur = i; draw(); };
-  window.__addSheet = function(){ db.push(newS(db.length)); cur = db.length-1; save(true, true); };
-  window.__delSheet = function(){ if(db.length>1){ db.splice(cur,1); cur=0; save(true, true); } };
-  window.__addGroup = function(){ db[cur].groups.push(newG("")); save(true, true); };
-  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db.splice(gi,1); save(true, true); } };
-
-  window.__renameSheetLive = function(v){ db[cur].name = v; saveLocalOnly(); };
-  window.__leaderLive = function(gi,v){ db[cur].groups[gi].leader = v; saveLocalOnly(); };
-  window.__heroLive = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; saveLocalOnly(); };
-  window.__riderLive = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; saveLocalOnly(); };
-
-  window.__renameSheet = function(v){ db[cur].name = v; save(true, false); };
-  window.__leader = function(gi,v){ db[cur].groups[gi].leader = v; save(true, false); };
-  window.__hero = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
-  window.__rider = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; save(true, false); };
-
-  window.__setManual = function(m, t, val){
-    if (!db[cur] || !db[cur].groups[m]) return;
-    if (!db[cur].groups[m].manualPlan) db[cur].groups[m].manualPlan = {};
-    db[cur].groups[m].manualPlan[String(t)] = val;
-    save(true, true);
-  };
-
-  window.__resetAuto = function(){
-    if (!db[cur]) return;
-    db[cur].groups.forEach(function(g){ g.manualPlan = {}; });
-    save(true, true);
-  };
-
-  window.__toggleTextBox = function(){ showTextBox = !showTextBox; draw(); };
-
-  window.__copyText = function(){
-    var txt = makeText();
-    showTextBox = true;
-    draw();
-    var box = document.getElementById("plainTextBox");
-    if (box) {
-      try { box.focus(); box.select(); } catch(e){}
-    }
-    var ok = function(){ setStatus("テキストをコピーしました"); };
-    var ng = function(){
-      try {
-        if (box && document.execCommand && document.execCommand("copy")) ok();
-        else setStatus("テキスト欄を選択してコピーしてください");
-      } catch(e){
-        setStatus("テキスト欄を選択してコピーしてください");
-      }
-    };
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(ok, ng);
-      } else {
-        ng();
-      }
-    } catch(e){
-      ng();
-    }
-  };
-
-  window.__pull = function(){ pull(false); };
-
-  draw();
-  setTimeout(function(){ pull(true); }, 100);
-})();
-</script>
-</body>
-</html>
+          h += '<button type="button" class="'+(i===cur?"on":"")+'" onclick="window.__setSheet('+i+')">'+esc(s.name)+'</button
