@@ -187,7 +187,7 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
         out.push({
           name:h.name, type:h.type, stars:st.stars, skill1:st.skill1, ride:ride,
           rallySc:(ride ? -200 : 0) + st.stars*35 + st.skill1*25 + h.score,
-          leadSc:(ride ? 800 : 0) + st.skill1*80 + st.stars*15 + h.score*0.25,
+          leadSc:(ride ? 800 : 0) + st.skill1*80 + st.stars*15 + h.score*3,
           fillSc:st.stars*28 + st.skill1*22 + h.score*0.6
         });
       }
