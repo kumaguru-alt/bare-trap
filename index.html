@@ -337,51 +337,137 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
       pools.push(pool);
     }
 
-    var riderUsedHero = makeArray(n, function(){ return {}; });
-    var targetUsedHero = makeArray(n, function(){ return {}; });
-    var riderCount = makeArray(n, function(){ return 0; });
-    var targetCount = makeArray(n, function(){ return 0; });
-
-    for (var m = 0; m < n; m++) {
-      for (var t = 0; t < n; t++) {
-        if (m === t) continue;
-        var val = gs[m].planMap[String(t)];
-        if (val && val !== NONE_VAL) {
-          riderUsedHero[m][val] = (riderUsedHero[m][val] || 0) + 1;
-          targetUsedHero[t][val] = (targetUsedHero[t][val] || 0) + 1;
-          riderCount[m] += 1;
-          targetCount[t] += 1;
+    // Initialize unset slots to NONE_VAL so we prioritize filling "無し" per target
+    for (var m0 = 0; m0 < n; m0++) {
+      for (var t0 = 0; t0 < n; t0++) {
+        if (m0 === t0) continue;
+        var k0 = String(t0);
+        if (gs[m0].planMap[k0] === undefined) {
+          gs[m0].planMap[k0] = NONE_VAL;
         }
       }
     }
 
-    // Fill unset slots in balanced order across riders and targets
-    for (var step = 1; step < n; step++) {
-      for (var i = 0; i < n; i++) {
-        var rm = (i + resetSeed) % n;
-        var rt = (rm + step + resetSeed) % n;
-        if (rm === rt) continue;
-        var key = String(rt);
-        if (gs[rm].planMap[key] !== undefined) continue;
+    function isHeroUsedByRider(mIdx, heroName, ignoreT){
+      for (var tIdx = 0; tIdx < n; tIdx++) {
+        if (tIdx === mIdx || tIdx === ignoreT) continue;
+        if (gs[mIdx].planMap[String(tIdx)] === heroName) return true;
+      }
+      return false;
+    }
 
-        var chosen = NONE_VAL;
-        if (riderCount[rm] < MAX_SLOTS_PER_RIDER && targetCount[rt] < MAX_SLOTS_PER_TARGET) {
-          var pList = pools[rm];
-          for (var c = 0; c < pList.length; c++) {
-            var cand = pList[(c + rm + rt + resetSeed) % pList.length];
-            if (!riderUsedHero[rm][cand] && !targetUsedHero[rt][cand]) {
-              chosen = cand;
-              break;
-            }
+    function isHeroUsedAtTarget(tIdx, heroName, ignoreM){
+      for (var mIdx = 0; mIdx < n; mIdx++) {
+        if (mIdx === tIdx || mIdx === ignoreM) continue;
+        if (gs[mIdx].planMap[String(tIdx)] === heroName) return true;
+      }
+      return false;
+    }
+
+    function countNoneAtTarget(tIdx){
+      var cnt = 0;
+      for (var mIdx = 0; mIdx < n; mIdx++) {
+        if (mIdx === tIdx) continue;
+        var v = gs[mIdx].planMap[String(tIdx)];
+        if (!v || v === NONE_VAL) cnt += 1;
+      }
+      return cnt;
+    }
+
+    function countTotalNone(){
+      var tot = 0;
+      for (var mIdx = 0; mIdx < n; mIdx++) {
+        for (var tIdx = 0; tIdx < n; tIdx++) {
+          if (mIdx === tIdx) continue;
+          var v = gs[mIdx].planMap[String(tIdx)];
+          if (!v || v === NONE_VAL) tot += 1;
+        }
+      }
+      return tot;
+    }
+
+    // Pass 1: Prioritize filling "無し" for targets that have the most "無し" first
+    var targetOrder = [];
+    for (var tOrd = 0; tOrd < n; tOrd++) {
+      targetOrder.push((tOrd + resetSeed) % n);
+    }
+    targetOrder.sort(function(a, b){
+      return countNoneAtTarget(b) - countNoneAtTarget(a);
+    });
+
+    for (var oi = 0; oi < targetOrder.length; oi++) {
+      var tgt = targetOrder[oi];
+      for (var rStep = 0; rStep < n; rStep++) {
+        var rdr = (rStep + tgt + resetSeed) % n;
+        if (rdr === tgt) continue;
+        var key = String(tgt);
+        var curVal = gs[rdr].planMap[key];
+        if (curVal && curVal !== NONE_VAL) continue;
+
+        var pList = pools[rdr];
+        for (var c = 0; c < pList.length; c++) {
+          var cand = pList[(c + rStep + tgt + resetSeed) % pList.length];
+          if (!isHeroUsedByRider(rdr, cand, tgt) && !isHeroUsedAtTarget(tgt, cand, rdr)) {
+            gs[rdr].planMap[key] = cand;
+            break;
           }
         }
+      }
+    }
 
-        gs[rm].planMap[key] = chosen;
-        if (chosen !== NONE_VAL) {
-          riderUsedHero[rm][chosen] = (riderUsedHero[rm][chosen] || 0) + 1;
-          targetUsedHero[rt][chosen] = (targetUsedHero[rt][chosen] || 0) + 1;
-          riderCount[rm] += 1;
-          targetCount[rt] += 1;
+    // Pass 2: Try swapping/relocating heroes to fill remaining "無し" slots
+    var improved = true;
+    var guard = 0;
+    while (improved && guard < 100) {
+      improved = false;
+      guard += 1;
+      var beforeNone = countTotalNone();
+
+      for (var t2 = 0; t2 < n && !improved; t2++) {
+        var tgt2 = (t2 + resetSeed) % n;
+        for (var m2 = 0; m2 < n && !improved; m2++) {
+          if (m2 === tgt2) continue;
+          var k2 = String(tgt2);
+          var v2 = gs[m2].planMap[k2];
+          if (v2 && v2 !== NONE_VAL) continue;
+
+          var p2 = pools[m2];
+          for (var idx2 = 0; idx2 < p2.length && !improved; idx2++) {
+            var hCand = p2[idx2];
+
+            // Direct fill if unused
+            if (!isHeroUsedByRider(m2, hCand, tgt2) && !isHeroUsedAtTarget(tgt2, hCand, m2)) {
+              gs[m2].planMap[k2] = hCand;
+              improved = true;
+              break;
+            }
+
+            // Relocate rider m2's other target that holds hCand to another hero or NONE
+            for (var tOther = 0; tOther < n && !improved; tOther++) {
+              if (tOther === m2 || tOther === tgt2) continue;
+              var kOther = String(tOther);
+              if (gs[m2].planMap[kOther] === hCand && !isHeroUsedAtTarget(tgt2, hCand, m2)) {
+                var oldOther = gs[m2].planMap[kOther];
+                gs[m2].planMap[k2] = hCand;
+                gs[m2].planMap[kOther] = NONE_VAL;
+
+                for (var altIdx = 0; altIdx < p2.length; altIdx++) {
+                  var hAlt = p2[altIdx];
+                  if (!isHeroUsedByRider(m2, hAlt, tOther) && !isHeroUsedAtTarget(tOther, hAlt, m2)) {
+                    gs[m2].planMap[kOther] = hAlt;
+                    break;
+                  }
+                }
+
+                if (countTotalNone() < beforeNone) {
+                  improved = true;
+                } else {
+                  gs[m2].planMap[kOther] = oldOther;
+                  gs[m2].planMap[k2] = NONE_VAL;
+                }
+              }
+            }
+          }
         }
       }
     }
