@@ -35,7 +35,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 try {
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var LS_KEY = "kuma_hero_plan_db_v1";
+  var LS_KEY = "kuma_hero_plan_db_v2";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -109,7 +109,7 @@ try {
     return out.join(sep);
   }
 
-  function normalizeGroup(g){
+  function normalizeGroup(g, keepEmptyRiders){
     var base = makeGroup();
     if (!g || typeof g !== "object") return base;
     base.leader = tr(g.leader || "");
@@ -123,7 +123,7 @@ try {
         if (rv) hasAnyRider = true;
         base.riders[r] = rv;
       }
-      if (!hasAnyRider) {
+      if (!hasAnyRider && !keepEmptyRiders) {
         base.riders = DEFAULT_RIDERS.slice(0);
       }
     }
@@ -139,7 +139,7 @@ try {
     return base;
   }
 
-  function normalizeSheets(rawList){
+  function normalizeSheets(rawList, keepEmptyRiders){
     if (!rawList || typeof rawList.length !== "number" || rawList.length === 0) return null;
     var out = [];
     for (var i = 0; i < rawList.length; i++) {
@@ -148,7 +148,7 @@ try {
       var gs = [];
       if (s.groups && typeof s.groups.length === "number" && s.groups.length > 0) {
         for (var gi = 0; gi < s.groups.length; gi++) {
-          gs.push(normalizeGroup(s.groups[gi]));
+          gs.push(normalizeGroup(s.groups[gi], keepEmptyRiders));
         }
       } else {
         gs.push(makeGroup());
@@ -166,7 +166,7 @@ try {
       if (typeof localStorage === "undefined") return null;
       var raw = localStorage.getItem(LS_KEY);
       if (!raw) return null;
-      return normalizeSheets(JSON.parse(raw));
+      return normalizeSheets(JSON.parse(raw), false);
     } catch(e){
       return null;
     }
@@ -187,6 +187,32 @@ try {
       var el = document.getElementById("statusBox");
       if (el) el.textContent = statusMsg;
     } catch(e){}
+  }
+
+  function hasRealUserData(sheets){
+    if (!sheets || !sheets.length) return false;
+    for (var i = 0; i < sheets.length; i++) {
+      var s = sheets[i];
+      if (s.name && s.name !== (T_KUMA + (i + 1))) return true;
+      for (var gi = 0; gi < s.groups.length; gi++) {
+        var g = s.groups[gi];
+        if (tr(g.leader)) return true;
+        for (var hi = 0; hi < g.heroes.length; hi++) {
+          if (tr(g.heroes[hi])) return true;
+        }
+        for (var ri = 0; ri < g.riders.length; ri++) {
+          var rv = tr(g.riders[ri]);
+          if (rv && indexOfVal(DEFAULT_RIDERS, rv) === -1) return true;
+        }
+        for (var pk in g.planMap) {
+          if (Object.prototype.hasOwnProperty.call(g.planMap, pk)) {
+            var pv = g.planMap[pk];
+            if (pv && pv !== NONE_VAL) return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   function pushToGas(){
@@ -221,42 +247,20 @@ try {
     }
   }
 
-  function hasMeaningfulContent(sheets){
-    if (!sheets || !sheets.length) return false;
-    for (var i = 0; i < sheets.length; i++) {
-      var s = sheets[i];
-      if (s.name && s.name !== (T_KUMA + (i + 1))) return true;
-      for (var gi = 0; gi < s.groups.length; gi++) {
-        var g = s.groups[gi];
-        if (g.leader) return true;
-        for (var hi = 0; hi < g.heroes.length; hi++) {
-          if (g.heroes[hi]) return true;
-        }
-        for (var pk in g.planMap) {
-          if (Object.prototype.hasOwnProperty.call(g.planMap, pk)) {
-            var pv = g.planMap[pk];
-            if (pv && pv !== NONE_VAL) return true;
-          }
-        }
-      }
-    }
-    return false;
-  }
-
   function extractSheets(j){
     if (!j) return null;
     if (typeof j === "string") {
       try { j = JSON.parse(j); } catch(e){ return null; }
     }
-    if (typeof j.length === "number") return normalizeSheets(j);
+    if (typeof j.length === "number") return normalizeSheets(j, true);
     if (j.data !== undefined) {
       if (typeof j.data === "string") {
-        try { return normalizeSheets(JSON.parse(j.data)); } catch(e){}
+        try { return normalizeSheets(JSON.parse(j.data), true); } catch(e){}
       }
-      var d1 = normalizeSheets(j.data);
+      var d1 = normalizeSheets(j.data, true);
       if (d1) return d1;
       if (j.data && j.data.data !== undefined) {
-        var d2 = normalizeSheets(j.data.data);
+        var d2 = normalizeSheets(j.data.data, true);
         if (d2) return d2;
       }
     }
@@ -293,14 +297,14 @@ try {
           var parsed = null;
           try { parsed = JSON.parse(txt); } catch(e){ parsed = null; }
           var list = extractSheets(parsed);
-          if (list && (hasMeaningfulContent(list) || !hasMeaningfulContent(db))) {
+          if (list && hasRealUserData(list)) {
             db = list;
             saveLocal();
             if (cur >= db.length) cur = 0;
             draw();
             setStatus(silent ? "" : "\u53CD\u6620\u5B8C\u4E86");
           } else {
-            if (!silent) setStatus("\u30C7\u30FC\u30BF\u306A\u3057\uFF08\u73FE\u884C\u7DAD\u6301\uFF09");
+            if (!silent) setStatus("\u5171\u6709\u30C7\u30FC\u30BF\u7A7A\uFF08\u73FE\u884C\u7DAD\u6301\uFF09");
           }
         }, function(){
           if (done) return;
