@@ -365,10 +365,15 @@ try {
         var curVal = gs[m].planMap[k];
         if (curVal !== undefined) {
           if (curVal && curVal !== NONE_VAL) {
-            riderActiveCount[m] += 1;
-            targetActiveCount[t] += 1;
-            riderHeroCount[m][curVal] = (riderHeroCount[m][curVal] || 0) + 1;
-            targetHeroCount[t][curVal] = (targetHeroCount[t][curVal] || 0) + 1;
+            if (targetActiveCount[t] >= MAX_SLOTS_PER_TARGET || riderActiveCount[m] >= MAX_SLOTS_PER_RIDER) {
+              curVal = NONE_VAL;
+              gs[m].planMap[k] = NONE_VAL;
+            } else {
+              riderActiveCount[m] += 1;
+              targetActiveCount[t] += 1;
+              riderHeroCount[m][curVal] = (riderHeroCount[m][curVal] || 0) + 1;
+              targetHeroCount[t][curVal] = (targetHeroCount[t][curVal] || 0) + 1;
+            }
           }
         } else {
           slots.push({ m: m, t: t, k: k, poolLen: pools[m].length });
@@ -392,8 +397,8 @@ try {
       var rH = riderHeroCount[rm][cand] || 0;
       var tH = targetHeroCount[rt][cand] || 0;
       var cost = ci * 10;
-      if (rAct >= MAX_SLOTS_PER_RIDER) cost += 20000;
-      if (tAct >= MAX_SLOTS_PER_TARGET) cost += 20000;
+      if (rAct >= MAX_SLOTS_PER_RIDER) cost += 100000;
+      if (tAct >= MAX_SLOTS_PER_TARGET) cost += 100000;
       if (tH >= 1) cost += 5000 * tH;
       if (rH >= 1) cost += 3000 * rH;
       return cost;
@@ -465,6 +470,9 @@ try {
         var sItem = slots[sIdx];
         var chosen = best.picks[sIdx];
         if (!chosen) {
+          chosen = NONE_VAL;
+        }
+        if (chosen !== NONE_VAL && (riderActiveCount[sItem.m] >= MAX_SLOTS_PER_RIDER || targetActiveCount[sItem.t] >= MAX_SLOTS_PER_TARGET)) {
           chosen = NONE_VAL;
         }
         gs[sItem.m].planMap[sItem.k] = chosen;
