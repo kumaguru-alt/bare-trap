@@ -43,8 +43,9 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 </style>
 </head>
 <body>
-<div class="wrap" id="app"></div>
+<div class="wrap" id="app"><div class="box">読み込み中...</div></div>
 <script>
+try {
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
   var KEY = "kuma_6squad_hero_lite_v1";
@@ -304,104 +305,4 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
     var fh = getFirstHero(p, sq, lead);
     var lt = fh ? heroType(p, fh) : (sq[0] ? heroType(p, sq[0]) : "盾兵");
     var res = [lt];
-    for (var i = 0; i < 3; i++) if (TROOPS[i] !== lt) res.push(TROOPS[i]);
-    return res;
-  }
-
-  function clearElsewhere(pl, name, skipRole, skipIdx, skipSlot){
-    if (!name) return;
-    for (var r = 0; r < 3; r++) {
-      if (!(skipRole === "rally" && skipSlot === r) && pl.rally[r] === name) pl.rally[r] = "";
-    }
-    for (var j = 0; j < 5; j++) {
-      if (!(skipRole === "lead" && skipIdx === j) && pl.joinLeads[j] === name) pl.joinLeads[j] = "";
-      for (var s = 0; s < 3; s++) {
-        if (!(skipRole === "join" && skipIdx === j && skipSlot === s) && pl.joiners[j][s] === name) pl.joiners[j][s] = "";
-      }
-    }
-  }
-
-  function makeText(p){
-    var pl = ensurePlan(p);
-    var lines = ["【熊罠6編成：" + (p.name || "プレイヤー") + "】"];
-    lines.push("■ 集結1（" + (pl.leader || "集結主") + "） 盾 " + (pl.rally[0]||"未設定") + " / 槍 " + (pl.rally[1]||"未設定") + " / 弓 " + (pl.rally[2]||"未設定"));
-    for (var i = 0; i < 5; i++) {
-      var sq = pl.joiners[i], ld = getFirstHero(p, sq, pl.joinLeads[i]);
-      var ord = orderedTroops(p, sq, ld);
-      var parts = ord.map(function(tp, idx){
-        var ti = TIDX[tp];
-        return (idx === 0 ? "先頭["+tp+"] " : tp+" ") + (sq[ti] || "未設定");
-      });
-      lines.push("  " + (i+1) + ". 第1英雄:" + (ld||"未設定") + " | " + parts.join(" / "));
-    }
-    return lines.join("\n");
-  }
-
-  function optsHtml(cur, ow, used, onlyTp, showTp, excludeLeader){
-    var h = ['<option value=""'+(!cur?' selected':'')+'>未設定</option>'];
-    for (var i = 0; i < ow.length; i++) {
-      var item = ow[i];
-      if (excludeLeader && isExcludedLeader(item.name) && item.name !== cur) continue;
-      if (onlyTp && item.type !== onlyTp && item.name !== cur) continue;
-      var sel = item.name === cur;
-      var tag = (showTp ? item.type+"/" : "") + "★" + item.stars + "/スキ" + item.skill1 + (!sel && used[item.name] ? "/使用中" : "");
-      h.push('<option value="'+esc(item.name)+'"'+(sel?' selected':'')+'>'+esc(item.name+"（"+tag+"）")+'</option>');
-    }
-    return h.join("");
-  }
-
-  function renderInput(p){
-    var all = allHeroes(p), cnt = 0;
-    for (var i = 0; i < all.length; i++) if (p.hmap && p.hmap[all[i].name] && p.hmap[all[i].name].owned) cnt++;
-
-    var h = '<div class="box">';
-    h += '<div class="row"><span class="lbl">名前</span><input class="in" id="pName" value="'+esc(p.name)+'">';
-    if (state.players.length > 1) h += '<button type="button" class="danger mini" data-act="delP">削除</button>';
-    h += '</div>';
-    h += '<div class="row" style="justify-content:space-between"><span class="lbl">表示 '+all.length+'人（所持 '+cnt+'人）</span>';
-    h += '<button type="button" class="'+(state.ownedOnly?'on':'')+'" data-act="filter">'+(state.ownedOnly?'所持のみ':'全員表示')+'</button></div>';
-
-    h += '<div class="row"><input class="in" style="max-width:none" id="cName" placeholder="新規英雄名" value="'+esc(state.draft)+'">';
-    h += '<select class="sel" style="flex:0 0 95px" id="cType">';
-    for (var t = 0; t < TROOPS.length; t++) h += '<option value="'+TROOPS[t]+'"'+(state.draftType===TROOPS[t]?' selected':'')+'>'+TROOPS[t]+'</option>';
-    h += '</select><button type="button" class="sub" data-act="addH">+ 追加</button></div>';
-
-    for (var k = 0; k < all.length; k++) {
-      var item = all[k], st = (p.hmap && p.hmap[item.name]) || {owned:false,stars:0,skill1:0};
-      if (state.ownedOnly && !st.owned) continue;
-      h += '<div class="hcard '+(st.owned?'owned':'')+'">';
-      h += '<div class="htop"><label class="hchk"><input type="checkbox" class="js-own" data-h="'+esc(item.name)+'"'+(st.owned?' checked':'')+'>'+esc(item.name)+'</label>';
-      h += '<div class="row">';
-      if (item.isCustom) {
-        for (var ct = 0; ct < TROOPS.length; ct++) {
-          h += '<button type="button" class="mini '+(item.type===TROOPS[ct]?'on':'')+'" data-act="tp" data-h="'+esc(item.name)+'" data-v="'+TROOPS[ct]+'">'+TROOPS[ct]+'</button>';
-        }
-      } else {
-        h += '<span class="tag">'+esc(item.type)+'</span>';
-      }
-      h += '<button type="button" class="danger mini" data-act="rmH" data-h="'+esc(item.name)+'">削除</button></div></div>';
-
-      h += '<div class="row"><span class="lbl">★'+st.stars+'</span><div class="pills" style="flex:1">';
-      for (var s = 0; s <= 5; s++) h += '<button type="button" class="pill '+(st.stars===s?'star':'')+'" data-act="st" data-h="'+esc(item.name)+'" data-v="'+s+'">'+s+'</button>';
-      h += '</div><span class="lbl">スキ'+st.skill1+'</span><div class="pills" style="flex:1">';
-      for (var l = 0; l <= 5; l++) h += '<button type="button" class="pill '+(st.skill1===l?'skill':'')+'" data-act="sk" data-h="'+esc(item.name)+'" data-v="'+l+'">'+l+'</button>';
-      h += '</div></div></div>';
-    }
-    return h + '</div>';
-  }
-
-  function renderPlan(p){
-    sanitizePlanLeaders(p);
-    var pl = ensurePlan(p);
-    var ow = ownedList(p);
-    var used = {};
-    for (var r = 0; r < 3; r++) if (pl.rally[r]) used[pl.rally[r]] = 1;
-    for (var j = 0; j < 5; j++) {
-      var fh0 = getFirstHero(p, pl.joiners[j], pl.joinLeads[j]);
-      if (fh0) used[fh0] = 1;
-      for (var s = 0; s < 3; s++) if (pl.joiners[j][s]) used[pl.joiners[j][s]] = 1;
-    }
-
-    var h = '<div class="box"><div class="row" style="justify-content:space-between"><span class="lbl">所持 '+ow.length+'人（3人×6部隊）</span><button type="button" class="sub" data-act="replan">自動再編成</button></div></div>';
-
-    h += '<div class="scard rally"><div class="shdr"><span class="badge">集結
+    for (var i = 0; i < 3; i++) if (TROOPS[i] !== lt) res.push(TROOPS
