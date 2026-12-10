@@ -386,29 +386,38 @@ try {
       }
     }
 
+    // Interleave slots round-robin across riders so no single rider gets all remaining slots at the end
     var slots = [];
+    var perRiderTargetLists = makeArray(n, function(){ return []; });
     for (var m2 = 0; m2 < n; m2++) {
-      var riderIdx = (m2 + resetSeed) % n;
+      var rIdx = (m2 + resetSeed) % n;
       for (var t2 = 0; t2 < n; t2++) {
-        if (riderIdx === t2 || locked[riderIdx][t2]) continue;
-        slots.push({ m: riderIdx, t: t2 });
+        var tgtIdx = (t2 + m2 + resetSeed) % n;
+        if (rIdx === tgtIdx || locked[rIdx][tgtIdx]) continue;
+        perRiderTargetLists[m2].push({ m: rIdx, t: tgtIdx });
       }
     }
-
-    var maxPossibleFilled = 0;
-    for (var rMax = 0; rMax < n; rMax++) {
-      maxPossibleFilled += Math.min(n - 1, pools[rMax].length);
+    var maxLen = 0;
+    for (var pl = 0; pl < n; pl++) {
+      if (perRiderTargetLists[pl].length > maxLen) maxLen = perRiderTargetLists[pl].length;
+    }
+    for (var stepIdx = 0; stepIdx < maxLen; stepIdx++) {
+      for (var rStep = 0; rStep < n; rStep++) {
+        if (stepIdx < perRiderTargetLists[rStep].length) {
+          slots.push(perRiderTargetLists[rStep][stepIdx]);
+        }
+      }
     }
 
     var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
     var bestScore = -999999999;
-    var bestFilled = -1;
-    var stepLimit = 600000;
+    var stepLimit = 500000;
     var steps = 0;
 
-    function evalAssign(){
+    function scoreCurrent(){
       var filled = 0;
       var dupPenalty = 0;
+      var nonePerRider = makeArray(n, function(){ return 0; });
       var rMap = makeArray(n, function(){ return {}; });
       var tMap = makeArray(n, function(){ return {}; });
 
@@ -420,6 +429,8 @@ try {
             filled += 1;
             rMap[i][v] = (rMap[i][v] || 0) + 1;
             tMap[j][v] = (tMap[j][v] || 0) + 1;
+          } else {
+            nonePerRider[i] += 1;
           }
         }
       }
@@ -427,20 +438,25 @@ try {
       for (var a = 0; a < n; a++) {
         for (var hk in rMap[a]) {
           if (Object.prototype.hasOwnProperty.call(rMap[a], hk) && rMap[a][hk] > 1) {
-            dupPenalty += (rMap[a][hk] - 1) * 4000;
+            dupPenalty += (rMap[a][hk] - 1) * 5000;
           }
         }
         for (var tk in tMap[a]) {
           if (Object.prototype.hasOwnProperty.call(tMap[a], tk) && tMap[a][tk] > 1) {
-            dupPenalty += (tMap[a][tk] - 1) * 4000;
+            dupPenalty += (tMap[a][tk] - 1) * 5000;
           }
         }
       }
 
-      return {
-        filled: filled,
-        score: filled * 100000 - dupPenalty
-      };
+      // Strongly penalize piling up "無し" on any single rider (e.g. 集結主6 getting 4 "無し")
+      var skewPenalty = 0;
+      for (var r = 0; r < n; r++) {
+        if (nonePerRider[r] > 1) {
+          skewPenalty += (nonePerRider[r] - 1) * (nonePerRider[r] - 1) * 1200;
+        }
+      }
+
+      return filled * 100000 - dupPenalty - skewPenalty;
     }
 
     function snapshot(){
@@ -456,10 +472,9 @@ try {
       steps += 1;
 
       if (idx >= slots.length) {
-        var res = evalAssign();
-        if (res.score > bestScore) {
-          bestScore = res.score;
-          bestFilled = res.filled;
+        var sc = scoreCurrent();
+        if (sc > bestScore) {
+          bestScore = sc;
           snapshot();
         }
         return;
@@ -471,7 +486,7 @@ try {
       var placedAny = false;
 
       if (riderActiveCount[sm] < MAX_SLOTS_PER_RIDER && pList && pList.length > 0) {
-        var startIdx = (idx + resetSeed) % pList.length;
+        var startIdx = (idx + st + resetSeed) % pList.length;
         for (var c = 0; c < pList.length; c++) {
           var cand = pList[(startIdx + c) % pList.length];
           if (!(riderHeroCount[sm][cand] > 0) && !(targetHeroCount[st][cand] > 0)) {
@@ -495,12 +510,7 @@ try {
         }
       }
 
-      // Only explore NONE_VAL when no hero could be placed or after finding a near-full solution
-      if (!placedAny || bestFilled < 0) {
-        assign[sm][st] = NONE_VAL;
-        backtrack(idx + 1);
-        assign[sm][st] = null;
-      } else if (bestFilled >= maxPossibleFilled - 1 && steps < 120000) {
+      if (!placedAny || steps < 220000) {
         assign[sm][st] = NONE_VAL;
         backtrack(idx + 1);
         assign[sm][st] = null;
