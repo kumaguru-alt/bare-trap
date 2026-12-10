@@ -8,7 +8,7 @@
 body{margin:0;background:#eceff4;color:#1d2633;font-family:sans-serif;padding:16px}
 .wrap{max-width:760px;margin:0 auto;display:grid;gap:12px}
 .row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;color:#1d2633;font-weight:700}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;font-weight:700}
 button.on{background:#263241;color:#fff;border-color:#263241}
 button.guide-btn{background:#eef3fa;color:#263241;border-color:#b8c6db}
 button.guide-btn.on{background:#34495e;color:#fff;border-color:#34495e}
@@ -23,7 +23,7 @@ button.guide-btn.on{background:#34495e;color:#fff;border-color:#34495e}
 .head input{flex:1;background:transparent;border:0;border-bottom:1px dashed #aaa;color:#fff;font-size:15px;font-weight:700;padding:4px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media(max-width:520px){.grid3{grid-template-columns:1fr}}
-input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;background:#fff;color:#1d2633;box-sizing:border-box}
+input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;box-sizing:border-box}
 .lbl{font-size:12px;font-weight:700;color:#5c6678}
 .card-item{border:1px solid #e2e7f0;border-radius:10px;padding:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .card-item.dup{border-color:#e08a82;background:#fff5f4}
@@ -32,7 +32,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 .warn-txt{font-size:12px;color:#b4433a;font-weight:700}
 .none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
 .msg{font-size:12px;color:#5c6678}
-.copy-area{width:100%;min-height:180px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;line-height:1.5;background:#fff;color:#1d2633;box-sizing:border-box}
+.copy-area{width:100%;min-height:160px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fbfcfe;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -446,7 +446,7 @@ try {
 
     var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
     var bestScore = -999999999;
-    var stepLimit = 120000;
+    var stepLimit = 800000;
     var steps = 0;
 
     function snapshot(){
@@ -500,7 +500,7 @@ try {
         }
       }
 
-      if (!placedAny || steps < 60000) {
+      if (!placedAny || steps < 450000) {
         assign[sm][st] = NONE_VAL;
         backtrack(idx + 1);
         assign[sm][st] = null;
@@ -509,6 +509,7 @@ try {
 
     backtrack(0);
 
+    // Local improvement pass: try replacing "無し" using unused/spare heroes or 1-step swaps
     var curMat = makeArray(n, function(r){
       return makeArray(n, function(c){
         if (r === c) return NONE_VAL;
@@ -531,7 +532,7 @@ try {
 
     var improved = true;
     var passCount = 0;
-    while (improved && passCount < 30) {
+    while (improved && passCount < 200) {
       improved = false;
       passCount += 1;
       var baseEv = evaluateMatrix(curMat);
@@ -545,6 +546,7 @@ try {
           for (var pi = 0; pi < pList2.length && !improved; pi++) {
             var hCand = pList2[pi];
 
+            // 1. Direct replacement if hero is not yet used by rider rm2 or target rt2
             if (!usedByRider(curMat, rm2, hCand) && !usedByTarget(curMat, rt2, hCand)) {
               var oldVal = curMat[rm2][rt2];
               curMat[rm2][rt2] = hCand;
@@ -557,6 +559,7 @@ try {
               continue;
             }
 
+            // 2. Swap/relocate: if rider rm2 already uses hCand at another target tOther, try moving tOther to another hero or NONE
             for (var tOther = 0; tOther < n && !improved; tOther++) {
               if (tOther === rm2 || tOther === rt2 || locked[rm2][tOther]) continue;
               if (curMat[rm2][tOther] === hCand && !usedByTarget(curMat, rt2, hCand)) {
@@ -565,6 +568,7 @@ try {
                 curMat[rm2][rt2] = hCand;
                 curMat[rm2][tOther] = NONE_VAL;
 
+                // Try filling tOther with another available hero for rider rm2
                 for (var pi2 = 0; pi2 < pList2.length; pi2++) {
                   var hAlt = pList2[pi2];
                   if (!usedByRider(curMat, rm2, hAlt) && !usedByTarget(curMat, tOther, hAlt)) {
@@ -655,4 +659,265 @@ try {
     var p = calc(sh);
     var lines = [];
     lines.push("[" + sh.name + "]");
-    for (var ri = 0;
+    for (var ri = 0; ri < p.names.length; ri++) {
+      lines.push(T_RIDER + ":" + p.names[ri]);
+      var listR = p.byR[ri];
+      for (var k = 0; k < listR.length; k++) {
+        var rowTxt = "  " + T_ARROW + T_TARGET + ":" + listR[k].who + " : " + listR[k].hero;
+        if (listR[k].dup) rowTxt += " (" + T_DUP + ")";
+        lines.push(rowTxt);
+      }
+    }
+    return lines.join("\n");
+  }
+
+  function renderSelect(m, t, rawHero, pool){
+    var noneSel = (rawHero === NONE_VAL) ? " selected" : "";
+    var opts = ['<option value="' + NONE_VAL + '"' + noneSel + '>' + T_NONE + '</option>'];
+    var list = pool.slice(0);
+    if (rawHero && rawHero !== NONE_VAL && indexOfVal(list, rawHero) === -1) {
+      list.unshift(rawHero);
+    }
+    for (var i = 0; i < list.length; i++) {
+      var h = list[i];
+      var sel = (h === rawHero) ? " selected" : "";
+      opts.push('<option value="' + esc(h) + '"' + sel + '>' + esc(h) + '</option>');
+    }
+    return '<select class="sel" data-m="' + m + '" data-t="' + t + '" onchange="window.__onSelectChange(this)">' + opts.join("") + '</select>';
+  }
+
+  function renderGuidePopup(){
+    if (!showGuide) return "";
+    var out = "";
+    out += '<div class="guide-box" id="guidePopup">';
+    out += '<div class="guide-top">';
+    out += '<span class="guide-title">\u{1F43B} \u718A\u7F60\u96C6\u7D50\u306E\u4E57\u308A\u82F1\u96C4</span>';
+    out += '<button type="button" onclick="window.__toggleGuide()">\u9589\u3058\u308B</button>';
+    out += '</div>';
+
+    out += '<div class="guide-sec">';
+    out += '<div class="guide-sec-title">\u2B07 \u7B2C1\u9060\u5F81\u30B9\u30AD\u30EB Lv5 \u306E\u52B9\u679C</div>';
+    out += '<div>\u30FB\u30B8\u30A7\u30B7\u30FC\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
+    out += '<div>\u30FB\u30B8\u30E3\u30BB\u30EB\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
+    out += '<div>\u30FB\u30BD\u30E6\u30F3\uFF1A\u653B\u6483\u529B 25% UP</div>';
+    out += '<div>\u30FB\u30B8\u30A7\u30ED\u30CB\u30E2\uFF1A\u4E0E\u30C0\u30E1 25% UP</div>';
+    out += '<div>\u30FB\u30EC\u30A4\u30CA\uFF1A\u4E0E\u30C0\u30E1 30% UP</div>';
+    out += '</div>';
+
+    out += '<div class="guide-sec">';
+    out += '<div class="guide-sec-title">\u2B06 \u306B\u7121\u3044\u5834\u5408\u306F\u4E0B\u8A18\u304B\u3089</div>';
+    out += '<div>\u30FB\u30DF\u30A2\uFF1A50% \u78BA\u7387\u3067 50% \u30C0\u30E1 UP</div>';
+    out += '<div>\u30FB\u30EA\u30AA\u30F3\uFF1A40% \u78BA\u7387\u3067 50% \u30C0\u30E1 UP</div>';
+    out += '<div>\u30FB\u30B0\u30A8\u30F3\uFF1A\u6575\u306E\u88AB\u30C0\u30E1 25% UP</div>';
+    out += '<div class="guide-warn">\u26A0\uFE0F \u30B0\u30A8\u30F3\u306F\u96C6\u7D50\u4E3B\u3068\u88AB\u3063\u3066\u3044\u306A\u3044\u4E8B</div>';
+    out += '</div>';
+
+    out += '<div class="guide-sec">';
+    out += '<div class="guide-sec-title">\u6B21\u70B9\u3068\u3057\u3066\u2026</div>';
+    out += '<div>\u30FB\u30D5\u30EC\u30F3\u30C0\u30FC / \u30A2\u30ED\u30F3\u30BE \u7B49</div>';
+    out += '<div class="guide-warn">\u26A0\uFE0F \u53F3\u4E0A\u30B9\u30AD\u30EB\u304C\u653B\u6483UP\u30FB\u30C0\u30E1UP\u7CFB\u306E\u82F1\u96C4\u306E\u307F\u4F7F\u7528</div>';
+    out += '</div>';
+
+    out += '</div>';
+    return out;
+  }
+
+  function draw(){
+    if (!root) return;
+    if (!db || !db.length) db = cloneDef();
+    if (cur >= db.length) cur = 0;
+    var sh = db[cur];
+    var h = "";
+    h += '<h2 style="margin:0">\u718A\u7F60\u82F1\u96C4 \u5165\u529B\u8868</h2>';
+    h += '<div class="row-tabs">';
+    h += '<button type="button" class="' + (view === "edit" ? "on" : "") + '" onclick="window.__setView(\'edit\')">\u5165\u529B</button>';
+    h += '<button type="button" class="' + (view === "list" ? "on" : "") + '" onclick="window.__setView(\'list\')">\u4E00\u89A7</button>';
+    h += '<button type="button" class="' + (view === "plan" ? "on" : "") + '" onclick="window.__setView(\'plan\')">\u7DE8\u6210</button>';
+    h += '<button type="button" onclick="window.__textBtn()">\u30C6\u30AD\u30B9\u30C8\u5316</button>';
+    h += '<button type="button" onclick="window.__pull()">\u6700\u65B0\u3092\u53D6\u5F97</button>';
+    h += '<button type="button" class="guide-btn ' + (showGuide ? "on" : "") + '" onclick="window.__toggleGuide()">' + (showGuide ? "\u65E9\u898B\u8868\u3092\u9589\u3058\u308B" : "\u4E57\u308A\u82F1\u96C4\u65E9\u898B\u8868") + '</button>';
+    h += '<span class="msg" id="statusBox">' + esc(statusMsg) + '</span>';
+    h += '</div>';
+
+    h += renderGuidePopup();
+
+    if (showTextBox) {
+      h += '<div class="box"><div class="lbl">\u30C6\u30AD\u30B9\u30C8\u51FA\u529B</div><textarea class="copy-area" id="plainTextBox" readonly>' + esc(makeText()) + '</textarea></div>';
+    }
+
+    if (view === "edit") {
+      h += '<div class="row-tabs">';
+      for (var i = 0; i < db.length; i++) {
+        h += '<button type="button" class="' + (i === cur ? "on" : "") + '" onclick="window.__setSheet(' + i + ')">' + esc(db[i].name) + '</button>';
+      }
+      h += '<button type="button" onclick="window.__addSheet()">+ ' + T_KUMA + ' \u8FFD\u52A0</button>';
+      h += '</div>';
+
+      h += '<div class="box"><div class="lbl">' + T_KUMA + ' \u540D</div><div style="display:flex;gap:8px">';
+      h += '<input class="in" value="' + esc(sh.name) + '" onchange="window.__renameSheet(this.value)">';
+      if (db.length > 1) h += '<button type="button" onclick="window.__delSheet()">\u524A\u9664</button>';
+      h += '</div></div>';
+
+      for (var gi = 0; gi < sh.groups.length; gi++) {
+        var g = sh.groups[gi];
+        h += '<div class="box">';
+        h += '<div class="head"><span>' + T_LEADER + '</span><input value="' + esc(g.leader) + '" placeholder="\u540D\u524D" onchange="window.__leader(' + gi + ',this.value)">';
+        if (sh.groups.length > 1) h += '<button type="button" onclick="window.__delGroup(' + gi + ')">\u524A\u9664</button>';
+        h += '</div>';
+        h += '<div class="lbl">' + T_LEADER + ' ' + T_HERO + '</div><div class="grid3">';
+        for (var hi = 0; hi < 3; hi++) {
+          h += '<input class="in" placeholder="' + T_HERO + (hi + 1) + '" value="' + esc(g.heroes[hi]) + '" onchange="window.__hero(' + gi + ',' + hi + ',this.value)">';
+        }
+        h += '</div>';
+        h += '<div class="lbl">' + T_RIDER_HERO + '</div><div style="display:grid;gap:6px">';
+        for (var ri = 0; ri < MAX_SLOTS_PER_RIDER; ri++) {
+          h += '<input class="in" placeholder="' + T_RIDER_HERO + (ri + 1) + '" value="' + esc(g.riders[ri]) + '" onchange="window.__rider(' + gi + ',' + ri + ',this.value)">';
+        }
+        h += '</div></div>';
+      }
+      h += '<button type="button" onclick="window.__addGroup()">+ ' + T_LEADER + ' \u8FFD\u52A0</button>';
+    } else if (view === "list") {
+      for (var si = 0; si < db.length; si++) {
+        var s = db[si];
+        h += '<h3 style="margin:4px 0 0">' + esc(s.name) + '</h3>';
+        for (var gj = 0; gj < s.groups.length; gj++) {
+          var grp = s.groups[gj];
+          h += '<div class="box"><div><b>' + T_LEADER + ': </b>' + esc(tr(grp.leader) || T_UNINPUT) + '</div>';
+          h += '<div class="lbl">' + T_LEADER + ' ' + T_HERO + ': ' + esc(joinNonEmpty(grp.heroes, " / ") || T_UNINPUT) + '</div>';
+          h += '<div class="lbl">' + T_RIDER_HERO + ': ' + esc(joinNonEmpty(grp.riders, " / ") || T_NONE) + '</div></div>';
+        }
+      }
+    } else {
+      var p = calc(sh);
+      h += '<div class="row-tabs">';
+      for (var k = 0; k < db.length; k++) {
+        h += '<button type="button" class="' + (k === cur ? "on" : "") + '" onclick="window.__setSheet(' + k + ')">' + esc(db[k].name) + '</button>';
+      }
+      h += '<button type="button" onclick="window.__resetAuto()">\u81EA\u52D5\u7DE8\u6210\u3057\u76F4\u3059</button>';
+      h += '</div>';
+
+      h += '<h3 style="margin:0">' + esc(sh.name) + ' - ' + T_TARGET + '</h3>';
+      for (var ti = 0; ti < p.names.length; ti++) {
+        h += '<div class="box"><b>' + T_TARGET + ': ' + esc(p.names[ti]) + '</b>';
+        var itemsT = p.byT[ti];
+        if (!itemsT.length) h += '<div class="card-item">-</div>';
+        for (var idxT = 0; idxT < itemsT.length; idxT++) {
+          var xt = itemsT[idxT];
+          var clsT = xt.dup ? " dup" : (xt.isNone ? " none-item" : "");
+          var badgeT = xt.dup ? ' <span class="warn-txt">(' + T_DUP + ')</span>' : "";
+          h += '<div class="card-item' + clsT + '">';
+          h += '<div>' + T_RIDER + ': <b>' + esc(xt.who) + '</b>' + badgeT + '</div>';
+          h += renderSelect(xt.m, xt.t, xt.rawHero, xt.pool);
+          h += '</div>';
+        }
+        h += '</div>';
+      }
+
+      h += '<h3 style="margin:6px 0 0">' + esc(sh.name) + ' - ' + T_RIDER + '</h3>';
+      for (var ri2 = 0; ri2 < p.names.length; ri2++) {
+        h += '<div class="box"><b>' + T_RIDER + ': ' + esc(p.names[ri2]) + '</b>';
+        var itemsR = p.byR[ri2];
+        if (!itemsR.length) h += '<div class="card-item">-</div>';
+        for (var idxR = 0; idxR < itemsR.length; idxR++) {
+          var xr = itemsR[idxR];
+          var clsR = xr.dup ? " dup" : (xr.isNone ? " none-item" : "");
+          var badgeR = xr.dup ? ' <span class="warn-txt">(' + T_DUP + ')</span>' : "";
+          h += '<div class="card-item' + clsR + '">';
+          h += '<div>' + T_TARGET + ': <b>' + esc(xr.who) + '</b>' + badgeR + '</div>';
+          h += renderSelect(xr.m, xr.t, xr.rawHero, xr.pool);
+          h += '</div>';
+        }
+        h += '</div>';
+      }
+    }
+
+    root.innerHTML = h;
+  }
+
+  window.__setView = function(v){ view = v; statusMsg = ""; draw(); };
+  window.__setSheet = function(i){ cur = i; draw(); };
+  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
+  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
+  window.__addGroup = function(){
+    var gNew = makeGroup();
+    db[cur].groups.push(gNew);
+    for (var gi = 0; gi < db[cur].groups.length; gi++) {
+      db[cur].groups[gi].planMap = {};
+    }
+    save(true, true);
+  };
+  window.__delGroup = function(gi){
+    if (db[cur].groups.length > 1) {
+      db[cur].groups.splice(gi, 1);
+      for (var j = 0; j < db[cur].groups.length; j++) {
+        db[cur].groups[j].planMap = {};
+      }
+      save(true, true);
+    }
+  };
+  window.__renameSheet = function(v){ db[cur].name = v; save(true, true); };
+  window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
+  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
+  window.__rider = function(gi, ri, v){
+    db[cur].groups[gi].riders[ri] = v;
+    for (var j = 0; j < db[cur].groups.length; j++) {
+      db[cur].groups[j].planMap = {};
+    }
+    save(true, false);
+  };
+  window.__onSelectChange = function(selEl){
+    if (!selEl) return;
+    var m = parseInt(selEl.getAttribute("data-m"), 10);
+    var t = parseInt(selEl.getAttribute("data-t"), 10);
+    var val = selEl.value;
+    if (!db[cur] || !db[cur].groups[m] || isNaN(m) || isNaN(t)) return;
+    if (!db[cur].groups[m].planMap || typeof db[cur].groups[m].planMap !== "object") {
+      db[cur].groups[m].planMap = {};
+    }
+    db[cur].groups[m].planMap[String(t)] = val;
+    save(true, true);
+  };
+  window.__resetAuto = function(){
+    if (!db[cur]) return;
+    resetSeed = (resetSeed + 1) % 100;
+    ensurePlan(db[cur], true);
+    save(true, true);
+  };
+  window.__toggleGuide = function(){
+    showGuide = !showGuide;
+    draw();
+  };
+  window.__textBtn = function(){
+    var txt = makeText();
+    showTextBox = !showTextBox;
+    statusMsg = "";
+    draw();
+    if (showTextBox) {
+      var box = document.getElementById("plainTextBox");
+      if (box) {
+        try { box.focus(); box.select(); } catch(e){}
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function(){
+            setStatus("OK");
+          }, function(){
+            setStatus("Copy");
+          });
+        }
+      } catch(e){}
+    }
+  };
+  window.__pull = function(){ pull(false); };
+
+  draw();
+  if (!hasRealUserData(db)) {
+    pull(true);
+  }
+} catch(err) {
+  var b = document.getElementById("bootBox") || document.getElementById("root");
+  if (b) b.innerHTML = "ERR: " + (err && err.message ? err.message : String(err));
+}
+</script>
+</body>
+</html>
