@@ -35,6 +35,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 try {
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
+  var LS_KEY = "kuma_hero_plan_db_v1";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -55,8 +56,21 @@ try {
   var T_DUP = "\u88AB\u308A";
   var T_ARROW = "\u21B3";
 
+  var DEFAULT_RIDERS = [
+    "\u30B8\u30A7\u30B7\u30FC",
+    "\u30B8\u30E3\u30BB\u30EB",
+    "\u30BD\u30E6\u30F3",
+    "",
+    ""
+  ];
+
   function makeGroup(){
-    return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""], planMap: {} };
+    return {
+      leader: "",
+      heroes: ["", "", ""],
+      riders: DEFAULT_RIDERS.slice(0),
+      planMap: {}
+    };
   }
   function makeSheet(idx){
     return { name: T_KUMA + (idx + 1), groups: [makeGroup()] };
@@ -64,8 +78,6 @@ try {
   function cloneDef(){
     return [makeSheet(0), makeSheet(1)];
   }
-
-  var db = cloneDef();
 
   function esc(v){
     return String(v == null ? "" : v)
@@ -97,44 +109,6 @@ try {
     return out.join(sep);
   }
 
-  function setStatus(msg){
-    statusMsg = msg;
-    try {
-      var el = document.getElementById("statusBox");
-      if (el) el.textContent = statusMsg;
-    } catch(e){}
-  }
-
-  function pushToGas(){
-    if (!GAS || typeof fetch === "undefined" || isPulling) {
-      setStatus("OK");
-      return;
-    }
-    setStatus("\u5171\u6709\u4FDD\u5B58\u4E2D...");
-    try {
-      fetch(GAS, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ data: db })
-      }).then(function(){
-        setStatus("\u5171\u6709\u4FDD\u5B58\u5B8C\u4E86");
-      }, function(){
-        setStatus("\u5171\u6709\u4FDD\u5B58\u5B8C\u4E86");
-      });
-    } catch(e){
-      setStatus("\u5171\u6709\u4FDD\u5B58\u5B8C\u4E86");
-    }
-  }
-
-  function save(sync, redraw){
-    if (redraw) draw();
-    if (syncTimer) clearTimeout(syncTimer);
-    if (sync && GAS) {
-      syncTimer = setTimeout(pushToGas, 250);
-    }
-  }
-
   function normalizeGroup(g){
     var base = makeGroup();
     if (!g || typeof g !== "object") return base;
@@ -143,7 +117,15 @@ try {
       for (var i = 0; i < 3; i++) base.heroes[i] = tr(g.heroes[i] || "");
     }
     if (g.riders && typeof g.riders.length === "number") {
-      for (var r = 0; r < 5; r++) base.riders[r] = tr(g.riders[r] || "");
+      var hasAnyRider = false;
+      for (var r = 0; r < 5; r++) {
+        var rv = tr(g.riders[r] || "");
+        if (rv) hasAnyRider = true;
+        base.riders[r] = rv;
+      }
+      if (!hasAnyRider) {
+        base.riders = DEFAULT_RIDERS.slice(0);
+      }
     }
     if (g.planMap && typeof g.planMap === "object") {
       var pm = {};
@@ -179,6 +161,66 @@ try {
     return out.length > 0 ? out : null;
   }
 
+  function loadLocal(){
+    try {
+      if (typeof localStorage === "undefined") return null;
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return null;
+      return normalizeSheets(JSON.parse(raw));
+    } catch(e){
+      return null;
+    }
+  }
+
+  function saveLocal(){
+    try {
+      if (typeof localStorage === "undefined") return;
+      localStorage.setItem(LS_KEY, JSON.stringify(db));
+    } catch(e){}
+  }
+
+  var db = loadLocal() || cloneDef();
+
+  function setStatus(msg){
+    statusMsg = msg;
+    try {
+      var el = document.getElementById("statusBox");
+      if (el) el.textContent = statusMsg;
+    } catch(e){}
+  }
+
+  function pushToGas(){
+    saveLocal();
+    if (!GAS || typeof fetch === "undefined" || isPulling) {
+      setStatus("OK");
+      return;
+    }
+    setStatus("\u5171\u6709\u4FDD\u5B58\u4E2D...");
+    try {
+      fetch(GAS, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ data: db })
+      }).then(function(){
+        setStatus("\u5171\u6709\u4FDD\u5B58\u5B8C\u4E86");
+      }, function(){
+        setStatus("\u5171\u6709\u4FDD\u5B58\u5B8C\u4E86");
+      });
+    } catch(e){
+      setStatus("\u5171\u6709\u4FDD\u5B58\u5B8C\u4E86");
+    }
+  }
+
+  function save(sync, redraw){
+    saveLocal();
+    if (redraw) draw();
+    if (syncTimer) clearTimeout(syncTimer);
+    if (sync && GAS) {
+      syncTimer = setTimeout(pushToGas, 250);
+    }
+  }
+
   function hasMeaningfulContent(sheets){
     if (!sheets || !sheets.length) return false;
     for (var i = 0; i < sheets.length; i++) {
@@ -189,9 +231,6 @@ try {
         if (g.leader) return true;
         for (var hi = 0; hi < g.heroes.length; hi++) {
           if (g.heroes[hi]) return true;
-        }
-        for (var ri = 0; ri < g.riders.length; ri++) {
-          if (g.riders[ri]) return true;
         }
         for (var pk in g.planMap) {
           if (Object.prototype.hasOwnProperty.call(g.planMap, pk)) {
@@ -237,7 +276,7 @@ try {
         if (!done) {
           done = true;
           isPulling = false;
-          if (!silent) setStatus("\u30BF\u30A4\u30E0\u30A2\u30A6\u30C8");
+          if (!silent) setStatus("\u30BF\u30A4\u30E0\u30A2\u30A6\u30C8\uFF08\u73FE\u884C\u7DAD\u6301\uFF09");
         }
       }, 6000);
 
@@ -256,6 +295,7 @@ try {
           var list = extractSheets(parsed);
           if (list && (hasMeaningfulContent(list) || !hasMeaningfulContent(db))) {
             db = list;
+            saveLocal();
             if (cur >= db.length) cur = 0;
             draw();
             setStatus(silent ? "" : "\u53CD\u6620\u5B8C\u4E86");
