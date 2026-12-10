@@ -32,7 +32,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var SK = "kumawana_v12";
+  var SK = "kumawana_v13";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
@@ -339,7 +339,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   function draw(){
     if (cur >= db.length) cur = 0;
     var sh = db[cur];
-    var h = '<h2 style="margin:0">集結英雄 入力表</h2>';
+    var h = '<h2 style="margin:0">熊罠英雄 入力表</h2>';
     h += '<div class="row-tabs">';
     h += '<button class="'+(view==="edit"?"on":"")+'" onclick="window.__setView(\'edit\')">入力</button>';
     h += '<button class="'+(view==="list"?"on":"")+'" onclick="window.__setView(\'list\')">一覧</button>';
@@ -408,101 +408,4 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
           var badge = x.dup ? ' <span class="warn-txt">※この熊罠内で被りあり</span>' : (x.isNone ? ' <span class="none-txt">※候補なし</span>' : '');
           h += '<div class="card-item'+cls+'">';
           h += '<div>乗り手：<b>'+esc(x.who)+'</b>'+badge+'</div>';
-          h += renderSelect(x.m, x.t, x.rawHero, x.pool);
-          h += '</div>';
-        });
-        h += '</div>';
-      });
-
-      h += '<h3 style="margin:6px 0 0">'+esc(sh.name)+' ② 集結主ごとの乗り先と英雄</h3>';
-      p.names.forEach(function(rn, ri){
-        h += '<div class="box"><b>乗り手：'+esc(rn)+'</b>';
-        if (!p.byR[ri].length) {
-          h += '<div class="card-item">乗り先がありません</div>';
-        }
-        p.byR[ri].forEach(function(x){
-          var cls = x.dup ? ' dup' : (x.isNone ? ' none-item' : '');
-          var badge = x.dup ? ' <span class="warn-txt">※この熊罠内で被りあり</span>' : (x.isNone ? ' <span class="none-txt">※候補なし</span>' : '');
-          h += '<div class="card-item'+cls+'">';
-          h += '<div>乗り先：<b>'+esc(x.who)+'</b>'+badge+'</div>';
-          h += renderSelect(x.m, x.t, x.rawHero, x.pool);
-          h += '</div>';
-        });
-        h += '</div>';
-      });
-      h += renderTextFooter();
-    }
-
-    root.innerHTML = h;
-  }
-
-  window.__setView = function(v){ view = v; showTextBox = false; draw(); pull(false); };
-  window.__setSheet = function(i){ cur = i; draw(); };
-  window.__addSheet = function(){ db.push(newS(db.length)); cur = db.length-1; save(true, true); };
-  window.__delSheet = function(){ if(db.length>1){ db.splice(cur,1); cur=0; save(true, true); } };
-  window.__addGroup = function(){ db[cur].groups.push(newG("")); save(true, true); };
-  window.__delGroup = function(gi){ if(db[cur].groups.length>1){ db.splice(gi,1); save(true, true); } };
-
-  window.__renameSheetLive = function(v){ db[cur].name = v; saveLocalOnly(); };
-  window.__leaderLive = function(gi,v){ db[cur].groups[gi].leader = v; saveLocalOnly(); };
-  window.__heroLive = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; saveLocalOnly(); };
-  window.__riderLive = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; saveLocalOnly(); };
-
-  window.__renameSheet = function(v){ db[cur].name = v; save(true, false); };
-  window.__leader = function(gi,v){ db[cur].groups[gi].leader = v; save(true, false); };
-  window.__hero = function(gi,hi,v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
-  window.__rider = function(gi,ri,v){ db[cur].groups[gi].riders[ri] = v; saveLocalOnly(); save(true, false); };
-
-  window.__setManual = function(m, t, val){
-    if (!db[cur] || !db[cur].groups[m]) return;
-    if (!db[cur].groups[m].manualPlan) db[cur].groups[m].manualPlan = {};
-    db[cur].groups[m].manualPlan[String(t)] = val;
-    save(true, true);
-  };
-
-  window.__resetAuto = function(){
-    if (!db[cur]) return;
-    db[cur].groups.forEach(function(g){ g.manualPlan = {}; });
-    save(true, true);
-  };
-
-  window.__toggleTextBox = function(){
-    showTextBox = !showTextBox;
-    draw();
-  };
-
-  window.__copyText = function(){
-    var txt = makeText();
-    showTextBox = true;
-    draw();
-    var box = document.getElementById("plainTextBox");
-    if (box) {
-      box.focus();
-      box.select();
-    }
-    var ok = function(){ setStatus("テキストをコピーしました"); };
-    var ng = function(){
-      try {
-        if (box && document.execCommand("copy")) ok();
-        else setStatus("テキスト欄を選択してコピーしてください");
-      } catch(e){
-        setStatus("テキスト欄を選択してコピーしてください");
-      }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(ok, ng);
-    } else {
-      ng();
-    }
-  };
-
-  window.__pull = function(){ pull(false); };
-
-  if (hasLocalCache || !GAS) {
-    draw();
-  }
-  pull(true);
-})();
-</script>
-</body>
-</html>
+          h += renderSelect(x.m
