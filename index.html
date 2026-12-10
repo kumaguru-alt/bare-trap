@@ -33,7 +33,7 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   <div class="box" id="bootBox">Loading...</div>
 </div>
 <script>
-(function(){
+try {
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
   var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
@@ -477,7 +477,10 @@ select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inhe
   window.__pull = function(){ pull(false); };
 
   draw();
-})();
+} catch(err) {
+  var b = document.getElementById("bootBox") || document.getElementById("root");
+  if (b) b.innerHTML = "ERR: " + (err && err.message ? err.message : String(err));
+}
 </script>
 </body>
 </html>
