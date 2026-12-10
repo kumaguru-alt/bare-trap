@@ -42,6 +42,7 @@ try {
   var showTextBox = false;
   var statusMsg = "";
   var syncTimer = null;
+  var isPulling = false;
 
   var T_KUMA = "\u718A\u7F60";
   var T_LEADER = "\u96C6\u7D50\u4E3B";
@@ -105,7 +106,7 @@ try {
   }
 
   function pushToGas(){
-    if (!GAS || typeof fetch === "undefined") {
+    if (!GAS || typeof fetch === "undefined" || isPulling) {
       setStatus("OK");
       return;
     }
@@ -134,11 +135,92 @@ try {
     }
   }
 
+  function normalizeGroup(g){
+    var base = makeGroup();
+    if (!g || typeof g !== "object") return base;
+    base.leader = tr(g.leader || "");
+    if (g.heroes && typeof g.heroes.length === "number") {
+      for (var i = 0; i < 3; i++) base.heroes[i] = tr(g.heroes[i] || "");
+    }
+    if (g.riders && typeof g.riders.length === "number") {
+      for (var r = 0; r < 5; r++) base.riders[r] = tr(g.riders[r] || "");
+    }
+    if (g.planMap && typeof g.planMap === "object") {
+      var pm = {};
+      for (var k in g.planMap) {
+        if (Object.prototype.hasOwnProperty.call(g.planMap, k)) {
+          pm[String(k)] = g.planMap[k];
+        }
+      }
+      base.planMap = pm;
+    }
+    return base;
+  }
+
+  function normalizeSheets(rawList){
+    if (!rawList || typeof rawList.length !== "number" || rawList.length === 0) return null;
+    var out = [];
+    for (var i = 0; i < rawList.length; i++) {
+      var s = rawList[i];
+      if (!s || typeof s !== "object") continue;
+      var gs = [];
+      if (s.groups && typeof s.groups.length === "number" && s.groups.length > 0) {
+        for (var gi = 0; gi < s.groups.length; gi++) {
+          gs.push(normalizeGroup(s.groups[gi]));
+        }
+      } else {
+        gs.push(makeGroup());
+      }
+      out.push({
+        name: tr(s.name) || (T_KUMA + (i + 1)),
+        groups: gs
+      });
+    }
+    return out.length > 0 ? out : null;
+  }
+
+  function hasMeaningfulContent(sheets){
+    if (!sheets || !sheets.length) return false;
+    for (var i = 0; i < sheets.length; i++) {
+      var s = sheets[i];
+      if (s.name && s.name !== (T_KUMA + (i + 1))) return true;
+      for (var gi = 0; gi < s.groups.length; gi++) {
+        var g = s.groups[gi];
+        if (g.leader) return true;
+        for (var hi = 0; hi < g.heroes.length; hi++) {
+          if (g.heroes[hi]) return true;
+        }
+        for (var ri = 0; ri < g.riders.length; ri++) {
+          if (g.riders[ri]) return true;
+        }
+        for (var pk in g.planMap) {
+          if (Object.prototype.hasOwnProperty.call(g.planMap, pk)) {
+            var pv = g.planMap[pk];
+            if (pv && pv !== NONE_VAL) return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
   function extractSheets(j){
     if (!j) return null;
-    if (typeof j.length === "number" && j.length > 0) return j;
-    if (j.data && typeof j.data.length === "number" && j.data.length > 0) return j.data;
-    if (j.data && j.data.data && typeof j.data.data.length === "number" && j.data.data.length > 0) return j.data.data;
+    if (typeof j === "string") {
+      try { j = JSON.parse(j); } catch(e){ return null; }
+    }
+    if (typeof j.length === "number") return normalizeSheets(j);
+    if (j.data !== undefined) {
+      if (typeof j.data === "string") {
+        try { return normalizeSheets(JSON.parse(j.data)); } catch(e){}
+      }
+      var d1 = normalizeSheets(j.data);
+      if (d1) return d1;
+      if (j.data && j.data.data !== undefined) {
+        var d2 = normalizeSheets(j.data.data);
+        if (d2) return d2;
+      }
+    }
     return null;
   }
 
@@ -148,11 +230,13 @@ try {
       return;
     }
     if (!silent) setStatus("\u53D6\u5F97\u4E2D...");
+    isPulling = true;
     try {
       var done = false;
       var timer = setTimeout(function(){
         if (!done) {
           done = true;
+          isPulling = false;
           if (!silent) setStatus("\u30BF\u30A4\u30E0\u30A2\u30A6\u30C8");
         }
       }, 6000);
@@ -165,25 +249,29 @@ try {
         .then(function(txt){
           if (done) return;
           done = true;
+          isPulling = false;
           clearTimeout(timer);
-          var j = JSON.parse(txt);
-          var list = extractSheets(j);
-          if (list) {
+          var parsed = null;
+          try { parsed = JSON.parse(txt); } catch(e){ parsed = null; }
+          var list = extractSheets(parsed);
+          if (list && (hasMeaningfulContent(list) || !hasMeaningfulContent(db))) {
             db = list;
             if (cur >= db.length) cur = 0;
             draw();
             setStatus(silent ? "" : "\u53CD\u6620\u5B8C\u4E86");
           } else {
-            if (!silent) setStatus("\u30C7\u30FC\u30BF\u306A\u3057");
+            if (!silent) setStatus("\u30C7\u30FC\u30BF\u306A\u3057\uFF08\u73FE\u884C\u7DAD\u6301\uFF09");
           }
         }, function(){
           if (done) return;
           done = true;
+          isPulling = false;
           clearTimeout(timer);
-          if (!silent) setStatus("\u53D6\u5F97\u5931\u6557");
+          if (!silent) setStatus("\u53D6\u5F97\u5931\u6557\uFF08\u73FE\u884C\u7DAD\u6301\uFF09");
         });
     } catch(e){
-      if (!silent) setStatus("\u53D6\u5F97\u5931\u6557");
+      isPulling = false;
+      if (!silent) setStatus("\u53D6\u5F97\u5931\u6557\uFF08\u73FE\u884C\u7DAD\u6301\uFF09");
     }
   }
 
