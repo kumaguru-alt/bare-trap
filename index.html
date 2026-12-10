@@ -387,61 +387,71 @@ try {
       }
     }
 
-    // Build list of unlocked slots ordered by target (集結乗り4枠を優先して埋める)
+    // Build slots in standard target-first order so each target gets 4 slots cleanly
     var slots = [];
     for (var rt = 0; rt < n; rt++) {
-      var targetIdx = (rt + resetSeed) % n;
       var addedForTarget = 0;
-      for (var step = 1; step < n && (targetActiveCount[targetIdx] + addedForTarget) < MAX_SLOTS_PER_TARGET; step++) {
-        var rm = (targetIdx + step + resetSeed) % n;
-        if (rm === targetIdx) continue;
-        if (locked[rm][targetIdx]) continue;
-        slots.push({ m: rm, t: targetIdx });
+      for (var step = 1; step < n && (targetActiveCount[rt] + addedForTarget) < MAX_SLOTS_PER_TARGET; step++) {
+        var rm = (rt + step) % n;
+        if (rm === rt) continue;
+        if (locked[rm][rt]) continue;
+        slots.push({ m: rm, t: rt });
         addedForTarget += 1;
       }
     }
 
-    // Add remaining unlocked slots
     for (var m2 = 0; m2 < n; m2++) {
-      var riderIdx = (m2 + resetSeed) % n;
       for (var t2 = 0; t2 < n; t2++) {
-        if (riderIdx === t2 || locked[riderIdx][t2]) continue;
+        if (m2 === t2 || locked[m2][t2]) continue;
         var already = false;
         for (var si = 0; si < slots.length; si++) {
-          if (slots[si].m === riderIdx && slots[si].t === t2) {
+          if (slots[si].m === m2 && slots[si].t === t2) {
             already = true;
             break;
           }
         }
-        if (!already) slots.push({ m: riderIdx, t: t2 });
+        if (!already) slots.push({ m: m2, t: t2 });
       }
     }
 
     var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
     var bestScore = -999999999;
-    var stepLimit = 150000;
+    var stepLimit = 180000;
     var steps = 0;
 
     function scoreCurrent(){
       var filled = 0;
-      var nonePerRider = makeArray(n, function(){ return 0; });
+      var dupPenalty = 0;
+      var rMap = makeArray(n, function(){ return {}; });
+      var tMap = makeArray(n, function(){ return {}; });
+
       for (var i = 0; i < n; i++) {
         for (var j = 0; j < n; j++) {
           if (i === j) continue;
           var v = assign[i][j];
           if (v && v !== NONE_VAL) {
             filled += 1;
-          } else {
-            nonePerRider[i] += 1;
+            rMap[i][v] = (rMap[i][v] || 0) + 1;
+            tMap[j][v] = (tMap[j][v] || 0) + 1;
           }
         }
       }
-      var maxNone = 0;
-      for (var r = 0; r < n; r++) {
-        if (nonePerRider[r] > maxNone) maxNone = nonePerRider[r];
+
+      for (var a = 0; a < n; a++) {
+        for (var hk in rMap[a]) {
+          if (Object.prototype.hasOwnProperty.call(rMap[a], hk) && rMap[a][hk] > 1) {
+            dupPenalty += (rMap[a][hk] - 1) * 5000;
+          }
+        }
+        for (var tk in tMap[a]) {
+          if (Object.prototype.hasOwnProperty.call(tMap[a], tk) && tMap[a][tk] > 1) {
+            dupPenalty += (tMap[a][tk] - 1) * 5000;
+          }
+        }
       }
-      // Maximize filled slots first, then minimize max NONE per rider (spread NONE evenly across riders)
-      return filled * 10000 - maxNone * 250;
+
+      // Prioritize maximizing filled slots first, then reducing duplicates
+      return filled * 100000 - dupPenalty;
     }
 
     function snapshot(){
