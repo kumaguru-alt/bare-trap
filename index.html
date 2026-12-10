@@ -6,38 +6,128 @@
 <title>&#x718A;&#x7F60;&#x82F1;&#x96C4; &#x5165;&#x529B;&#x8868;</title>
 <style>
 body{margin:0;background:#eceff4;color:#1d2633;font-family:sans-serif;padding:16px}
-.wrap{max-width:760px;margin:0 auto;display:grid;gap:14px}
+.wrap{max-width:760px;margin:0 auto;display:grid;gap:12px}
 .row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;font-weight:700}
 button.on{background:#263241;color:#fff;border-color:#263241}
-.box{background:#fff;border-radius:12px;padding:14px;display:grid;gap:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-.head{background:#263241;color:#fff;margin:-14px -14px 4px;padding:12px 14px;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center}
-.head input{flex:1;background:transparent;border:0;border-bottom:1px dashed #aaa;color:#fff;font-size:16px;font-weight:700;padding:4px}
+.box{background:#fff;border-radius:12px;padding:14px;display:grid;gap:8px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.head{background:#263241;color:#fff;margin:-14px -14px 4px;padding:10px 12px;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center}
+.head input{flex:1;background:transparent;border:0;border-bottom:1px dashed #aaa;color:#fff;font-size:15px;font-weight:700;padding:4px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media(max-width:520px){.grid3{grid-template-columns:1fr}}
 input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;box-sizing:border-box}
 .lbl{font-size:12px;font-weight:700;color:#5c6678}
-.card-item{border:1px solid #e2e7f0;border-radius:10px;padding:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.card-item.dup{border-color:#e08a82;background:#fff5f4}
-.card-item.none-item{border-color:#e5d8b8;background:#fffdf7}
-select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inherit;font-weight:700;background:#fff;color:#1d2633}
-.warn-txt{font-size:12px;color:#b4433a;font-weight:700}
-.none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
-.msg{font-size:12px;color:#5c6678}
-.copy-area{width:100%;min-height:140px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fbfcfe;box-sizing:border-box}
 </style>
 </head>
 <body>
-<div class="wrap" id="root">
-  <h2 style="margin:0">&#x718A;&#x7F60;&#x82F1;&#x96C4; &#x5165;&#x529B;&#x8868;</h2>
-  <div class="box" id="bootBox">JS &#x8D77;&#x52D5;&#x78BA;&#x8A8D;&#x4E2D;...</div>
-</div>
+<div class="wrap" id="root"></div>
 <script>
 (function(){
-  var boot = document.getElementById("bootBox");
-  if (boot) {
-    boot.innerHTML = "JS OK!";
+  var root = document.getElementById("root");
+  var view = "edit";
+  var cur = 0;
+
+  function makeGroup(){
+    return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""] };
   }
+  function makeSheet(idx){
+    return { name: "\u718A\u7F60" + (idx + 1), groups: [makeGroup()] };
+  }
+
+  var db = [makeSheet(0), makeSheet(1)];
+
+  function esc(v){
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function tr(v){
+    return String(v == null ? "" : v).trim();
+  }
+  function joinNonEmpty(arr, sep){
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var v = tr(arr[i]);
+      if (v) out.push(v);
+    }
+    return out.join(sep);
+  }
+
+  function draw(){
+    if (!root) return;
+    if (cur >= db.length) cur = 0;
+    var sh = db[cur];
+    var h = "";
+    h += '<h2 style="margin:0">\u718A\u7F60\u82F1\u96C4 \u5165\u529B\u8868</h2>';
+    h += '<div class="row-tabs">';
+    h += '<button type="button" class="' + (view === "edit" ? "on" : "") + '" onclick="window.__setView(\'edit\')">\u5165\u529B</button>';
+    h += '<button type="button" class="' + (view === "list" ? "on" : "") + '" onclick="window.__setView(\'list\')">\u4E00\u89A7</button>';
+    h += '<button type="button" class="' + (view === "plan" ? "on" : "") + '" onclick="window.__setView(\'plan\')">\u7DE8\u6210</button>';
+    h += '</div>';
+
+    if (view === "edit") {
+      h += '<div class="row-tabs">';
+      for (var i = 0; i < db.length; i++) {
+        h += '<button type="button" class="' + (i === cur ? "on" : "") + '" onclick="window.__setSheet(' + i + ')">' + esc(db[i].name) + '</button>';
+      }
+      h += '<button type="button" onclick="window.__addSheet()">\uFF0B \u718A\u7F60\u8FFD\u52A0</button>';
+      h += '</div>';
+
+      h += '<div class="box"><div class="lbl">\u718A\u7F60\u540D</div><div style="display:flex;gap:8px">';
+      h += '<input class="in" value="' + esc(sh.name) + '" onchange="window.__renameSheet(this.value)">';
+      if (db.length > 1) h += '<button type="button" onclick="window.__delSheet()">\u524A\u9664</button>';
+      h += '</div></div>';
+
+      for (var gi = 0; gi < sh.groups.length; gi++) {
+        var g = sh.groups[gi];
+        h += '<div class="box">';
+        h += '<div class="head"><span>\u96C6\u7D50\u4E3B</span><input value="' + esc(g.leader) + '" placeholder="\u540D\u524D" onchange="window.__leader(' + gi + ',this.value)">';
+        if (sh.groups.length > 1) h += '<button type="button" onclick="window.__delGroup(' + gi + ')">\u524A\u9664</button>';
+        h += '</div>';
+        h += '<div class="lbl">\u96C6\u7D50\u82F1\u96C4</div><div class="grid3">';
+        for (var hi = 0; hi < 3; hi++) {
+          h += '<input class="in" placeholder="\u82F1\u96C4' + (hi + 1) + '" value="' + esc(g.heroes[hi]) + '" onchange="window.__hero(' + gi + ',' + hi + ',this.value)">';
+        }
+        h += '</div>';
+        h += '<div class="lbl">\u4E57\u308A\u82F1\u96C4\uFF08\u7A7A\u6B04\u3067\u3082\u53EF\uFF09</div><div style="display:grid;gap:6px">';
+        for (var ri = 0; ri < 5; ri++) {
+          h += '<input class="in" placeholder="\u4E57\u308A\u82F1\u96C4' + (ri + 1) + '\uFF08\u4EFB\u610F\uFF09" value="' + esc(g.riders[ri]) + '" onchange="window.__rider(' + gi + ',' + ri + ',this.value)">';
+        }
+        h += '</div></div>';
+      }
+      h += '<button type="button" onclick="window.__addGroup()">\uFF0B \u96C6\u7D50\u4E3B\u3092\u8FFD\u52A0</button>';
+    } else if (view === "list") {
+      for (var si = 0; si < db.length; si++) {
+        var s = db[si];
+        h += '<h3 style="margin:4px 0 0">' + esc(s.name) + '</h3>';
+        for (var gj = 0; gj < s.groups.length; gj++) {
+          var grp = s.groups[gj];
+          h += '<div class="box"><div><b>\u96C6\u7D50\u4E3B\uFF1A</b>' + esc(tr(grp.leader) || "\u672A\u5165\u529B") + '</div>';
+          h += '<div class="lbl">\u96C6\u7D50\u82F1\u96C4\uFF1A' + esc(joinNonEmpty(grp.heroes, " / ") || "\u672A\u5165\u529B") + '</div>';
+          h += '<div class="lbl">\u4E57\u308A\u82F1\u96C4\uFF1A' + esc(joinNonEmpty(grp.riders, " / ") || "\u7121\u3057") + '</div></div>';
+        }
+      }
+    } else {
+      h += '<div class="box"><b>\u7DE8\u6210\u30BF\u30D6\uFF08\u6B21\u306E\u30B9\u30C6\u30C3\u30D7\u3067\u81EA\u52D5\u7DE8\u6210\u3092\u8FFD\u52A0\u3057\u307E\u3059\uFF09</b></div>';
+    }
+
+    root.innerHTML = h;
+  }
+
+  window.__setView = function(v){ view = v; draw(); };
+  window.__setSheet = function(i){ cur = i; draw(); };
+  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; draw(); };
+  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; draw(); } };
+  window.__addGroup = function(){ db[cur].groups.push(makeGroup()); draw(); };
+  window.__delGroup = function(gi){ if (db[cur].groups.length > 1) { db[cur].groups.splice(gi, 1); draw(); } };
+  window.__renameSheet = function(v){ db[cur].name = v; draw(); };
+  window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; };
+  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; };
+  window.__rider = function(gi, ri, v){ db[cur].groups[gi].riders[ri] = v; };
+
+  draw();
 })();
 </script>
 </body>
