@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>熊罠 手持ち英雄＆オススメ編成</title>
+<title>熊罠 英雄入力＆6編成</title>
 <style>
 :root{
   --ink:#1d2633;
@@ -11,12 +11,13 @@
   --muted:#5c6678;
   --line:#e2e7f0;
   --bg:#eceff4;
-  --accent:#2b5c8f;
+  --accent:#24578a;
   --accent-bg:#eef4fb;
-  --slot-bg:#f2f4f7;
+  --gold:#8c5a00;
+  --gold-bg:#fff8e6;
+  --warn:#b4433a;
   --warn-bg:#fff5f4;
   --warn-bd:#e08a82;
-  --warn:#b4433a;
 }
 *{box-sizing:border-box}
 body{
@@ -24,27 +25,29 @@ body{
   background:var(--bg);
   color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  padding:14px;
+  padding:12px;
 }
-.wrap{max-width:780px;margin:0 auto;display:grid;gap:12px}
-.row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wrap{max-width:560px;margin:0 auto;display:grid;gap:12px}
+.top-title{margin:0;font-size:18px;font-weight:800;color:var(--ink)}
+.row-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 button{
   font:inherit;
   cursor:pointer;
-  border-radius:9px;
-  padding:8px 13px;
+  border-radius:10px;
+  padding:9px 12px;
   border:1px solid #cbd2df;
   background:#fff;
   color:var(--ink);
   font-weight:700;
+  font-size:13px;
 }
 button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
-button.sub{background:var(--accent-bg);color:var(--accent);border-color:#b9cde4}
+button.sub{background:var(--accent-bg);color:var(--accent);border-color:#b8cde3}
 button.danger{background:#fff;color:var(--warn);border-color:#e5b4b0}
 .box{
   background:#fff;
   border-radius:14px;
-  padding:14px;
+  padding:13px;
   display:grid;
   gap:10px;
   box-shadow:0 1px 4px rgba(0,0,0,.06);
@@ -52,8 +55,8 @@ button.danger{background:#fff;color:var(--warn);border-color:#e5b4b0}
 .head{
   background:var(--navy);
   color:#fff;
-  margin:-14px -14px 2px;
-  padding:11px 14px;
+  margin:-13px -13px 2px;
+  padding:10px 13px;
   border-radius:14px 14px 0 0;
   display:flex;
   gap:8px;
@@ -66,98 +69,156 @@ button.danger{background:#fff;color:var(--warn);border-color:#e5b4b0}
   border:0;
   border-bottom:1px dashed rgba(255,255,255,.55);
   color:#fff;
-  font-size:16px;
+  font-size:15px;
   font-weight:700;
   padding:4px 2px;
 }
 .lbl{font-size:12px;font-weight:700;color:var(--muted)}
-.subtle{font-size:12px;color:var(--muted);line-height:1.5}
+.subtle{font-size:12px;color:var(--muted);line-height:1.45}
 input.in{
   width:100%;
-  padding:8px 10px;
+  padding:9px 10px;
   border:1px solid #cfd6e2;
-  border-radius:8px;
+  border-radius:9px;
   font:inherit;
   background:#fff;
   color:var(--ink);
 }
-.check-grid{
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:7px;
-}
-@media(max-width:520px){.check-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.chk-item{
-  display:flex;
-  align-items:center;
-  gap:7px;
-  padding:8px 10px;
-  border:1px solid var(--line);
-  border-radius:9px;
-  background:#fafbfd;
-  font-size:13px;
-  font-weight:700;
-  cursor:pointer;
-  user-select:none;
-}
-.chk-item.checked{
-  background:var(--accent-bg);
-  border-color:#8cb2dc;
-  color:var(--accent);
-}
-.chk-item input{margin:0;accent-color:var(--accent);width:16px;height:16px;flex-shrink:0}
-.tag-row{display:flex;flex-wrap:wrap;gap:6px}
-.hero-chip{
-  display:inline-flex;
-  align-items:center;
-  gap:5px;
-  padding:4px 9px;
-  border-radius:999px;
-  background:#f1f4f8;
-  border:1px solid #dce2ec;
-  font-size:12px;
-  font-weight:700;
-}
-.hero-chip.top{background:#fff8e8;border-color:#e6c884;color:#7a5408}
-.squad-block{display:grid;gap:6px}
-.squad-title{font-size:13px;font-weight:800;color:var(--ink)}
-.squad-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.slot-card{
-  background:var(--slot-bg);
-  border-radius:10px;
-  padding:10px 8px;
-  text-align:center;
-  display:grid;
-  gap:3px;
-}
-.slot-lbl{font-size:11px;color:var(--muted);font-weight:700}
-.slot-val{font-size:14px;font-weight:800;color:var(--ink);word-break:break-word}
-.slot-val.empty{color:#8c96a6;font-weight:700}
-.rec-box{
+/* 英雄入力リスト（スマホ縦向き最適化） */
+.hero-list{display:grid;gap:8px}
+.hero-card{
   border:1px solid var(--line);
   border-radius:11px;
-  padding:11px;
+  padding:10px;
   background:#fafbfd;
   display:grid;
-  gap:6px;
+  gap:8px;
 }
-.rec-title{font-size:14px;font-weight:800;color:var(--ink)}
-.rec-line{font-size:13px;line-height:1.55}
-.warn-box{
-  background:var(--warn-bg);
-  border:1px solid var(--warn-bd);
-  color:var(--warn);
-  border-radius:9px;
-  padding:8px 10px;
-  font-size:12px;
+.hero-card.owned{
+  background:#fff;
+  border-color:#9dbce0;
+  box-shadow:0 1px 3px rgba(36,87,138,.08);
+}
+.hero-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.hero-chk{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  cursor:pointer;
+  user-select:none;
+  font-weight:800;
+  font-size:15px;
+}
+.hero-chk input{
+  width:19px;
+  height:19px;
+  margin:0;
+  accent-color:var(--accent);
+}
+.tag{
+  font-size:11px;
   font-weight:700;
+  padding:2px 7px;
+  border-radius:999px;
+  background:#eef2f7;
+  color:var(--muted);
 }
+.tag.buff{background:var(--gold-bg);color:var(--gold)}
+.ctrl-row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.ctrl-box{
+  background:#f4f6fa;
+  border-radius:8px;
+  padding:6px 8px;
+  display:grid;
+  gap:4px;
+}
+.ctrl-lbl{font-size:11px;font-weight:700;color:var(--muted)}
+.pill-group{display:flex;gap:3px}
+.pill{
+  flex:1;
+  padding:5px 0;
+  font-size:12px;
+  font-weight:800;
+  border-radius:6px;
+  border:1px solid #d3dae6;
+  background:#fff;
+  color:var(--ink);
+  text-align:center;
+}
+.pill.on-star{background:#f5b82e;border-color:#d99b16;color:#231800}
+.pill.on-skill{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* 熊罠6編成カード（縦見やすい配置） */
+.squad-card{
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:11px;
+  background:#fff;
+  display:grid;
+  gap:8px;
+}
+.squad-card.rally{
+  border:2px solid var(--navy);
+  background:#f8fafd;
+}
+.squad-card.dup{
+  border-color:var(--warn-bd);
+  background:var(--warn-bg);
+}
+.squad-hdr{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+}
+.squad-badge{
+  font-size:12px;
+  font-weight:800;
+  padding:3px 9px;
+  border-radius:999px;
+  background:var(--navy);
+  color:#fff;
+}
+.squad-badge.join{background:#e7edf5;color:var(--navy)}
+.slot-list{display:grid;gap:6px}
+.slot-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  background:#f4f6fa;
+  padding:7px 9px;
+  border-radius:8px;
+}
+.slot-role{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+select.sel{
+  flex:1;
+  max-width:230px;
+  padding:6px 8px;
+  border:1px solid #bfc8d8;
+  border-radius:7px;
+  font:inherit;
+  font-size:13px;
+  font-weight:700;
+  background:#fff;
+  color:var(--ink);
+}
+.warn-txt{font-size:12px;font-weight:700;color:var(--warn)}
 .copy-area{
   width:100%;
-  min-height:180px;
+  min-height:170px;
   padding:10px;
   border:1px solid #cfd6e2;
-  border-radius:8px;
+  border-radius:9px;
   font:inherit;
   font-size:13px;
   line-height:1.5;
@@ -169,56 +230,54 @@ input.in{
 </head>
 <body>
 <div class="wrap" id="root">
-  <h2 style="margin:0">熊罠 手持ち英雄＆オススメ編成</h2>
-  <div class="box">画面を準備中...</div>
+  <h1 class="top-title">熊罠 英雄入力＆6編成</h1>
+  <div class="box">読み込み中...</div>
 </div>
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var LS_KEY = "kuma_hero_rec_db_v1";
-  var OLD_KEY_4 = "kuma_hero_plan_db_v4";
-  var OLD_KEY_3 = "kuma_hero_plan_db_v3";
+  var LS_KEY = "kuma_6squad_hero_db_v1";
 
-  var CANDIDATE_HEROES = [
-    "ジェシー",
-    "ジャセル",
-    "ソユン",
-    "ジェロニモ",
-    "レイナ",
-    "ミア",
-    "リオン",
-    "グエン",
-    "フレンダー",
-    "アロンゾ",
-    "セルゲイ",
-    "パトリック"
+  // 全英雄マスター（熊罠の遠征スキル1適性順・世代別）
+  var HERO_MASTER = [
+    { name: "ジェロニモ", type: "歩兵", buff: "与ダメUP", base: 98 },
+    { name: "レイナ",     type: "槍兵", buff: "与ダメUP", base: 96 },
+    { name: "ジェシー",   type: "槍兵", buff: "与ダメUP", base: 94 },
+    { name: "ジャセル",   type: "弓兵", buff: "与ダメUP", base: 94 },
+    { name: "ソユン",     type: "弓兵", buff: "攻撃UP",   base: 92 },
+    { name: "ミア",       type: "槍兵", buff: "確率ダメ", base: 86 },
+    { name: "リオン",     type: "弓兵", buff: "確率ダメ", base: 82 },
+    { name: "グエン",     type: "弓兵", buff: "被ダメUP", base: 80 },
+    { name: "ナタリア",   type: "歩兵", buff: "攻撃UP",   base: 76 },
+    { name: "ヘクター",   type: "歩兵", buff: "ダメUP",   base: 75 },
+    { name: "ノラ",       type: "槍兵", buff: "ダメUP",   base: 73 },
+    { name: "ブラッドリー", type: "弓兵", buff: "攻撃UP", base: 72 },
+    { name: "フレンダー", type: "歩兵", buff: "攻撃UP",   base: 68 },
+    { name: "アロンゾ",   type: "弓兵", buff: "攻撃UP",   base: 66 },
+    { name: "フリント",   type: "歩兵", buff: "通常",     base: 58 },
+    { name: "フィリー",   type: "槍兵", buff: "攻撃UP",   base: 60 },
+    { name: "ローガン",   type: "歩兵", buff: "通常",     base: 52 },
+    { name: "グレッグ",   type: "弓兵", buff: "通常",     base: 54 },
+    { name: "アフモス",   type: "歩兵", buff: "通常",     base: 50 },
+    { name: "リン",       type: "弓兵", buff: "通常",     base: 50 },
+    { name: "モリー",     type: "槍兵", buff: "通常",     base: 48 },
+    { name: "ジンマン",   type: "弓兵", buff: "通常",     base: 44 },
+    { name: "セルゲイ",   type: "歩兵", buff: "防御系",   base: 38 },
+    { name: "パトリック", type: "槍兵", buff: "HP系",     base: 35 },
+    { name: "バシティ",   type: "弓兵", buff: "防御系",   base: 34 },
+    { name: "ジーナ",     type: "弓兵", buff: "体力系",   base: 30 }
   ];
 
-  // 熊罠での優先度スコア（高いほど熊罠向きの遠征/バフ要員）
-  var HERO_PRIORITY = {
-    "レイナ": 100,
-    "ジェロニモ": 95,
-    "ジェシー": 90,
-    "ジャセル": 90,
-    "ソユン": 85,
-    "ミア": 78,
-    "リオン": 74,
-    "グエン": 72,
-    "フレンダー": 60,
-    "アロンゾ": 58,
-    "セルゲイ": 45,
-    "パトリック": 42
-  };
-
-  var view = "check"; // "check" | "cards" | "rec"
-  var cur = 0;
+  var view = "input"; // "input" | "plan"
+  var curPlayer = 0;
+  var filterOwnedOnly = false;
   var showTextBox = false;
   var statusMsg = "";
   var syncTimer = null;
   var isPulling = false;
-  var customHeroDraft = {};
+  var customNameDraft = "";
 
-  function rootEl(){ return document.getElementById("root"); }
+  function root(){ return document.getElementById("root"); }
   function esc(v){
     return String(v == null ? "" : v)
       .replace(/&/g,"&amp;")
@@ -228,186 +287,81 @@ input.in{
       .replace(/'/g,"&#39;");
   }
   function tr(v){ return String(v == null ? "" : v).trim(); }
-  function idxOf(a, v){
-    for (var i = 0; i < a.length; i++) if (a[i] === v) return i;
-    return -1;
+  function clamp(n, min, max){
+    n = parseInt(n, 10);
+    if (isNaN(n)) return min;
+    return Math.max(min, Math.min(max, n));
   }
-  function blankSquad(){ return ["", "", ""]; }
-  function makeMember(name){
+
+  function makeHeroState(owned, stars, skill1){
     return {
-      leader: tr(name || ""),
-      owned: [],
-      squads: [
-        blankSquad(), blankSquad(), blankSquad(),
-        blankSquad(), blankSquad(), blankSquad()
-      ]
+      owned: Boolean(owned),
+      stars: clamp(stars, 0, 5),
+      skill1: clamp(skill1, 0, 5)
     };
   }
-  function makeSheet(i){
-    return { name: "熊罠" + (i + 1), members: [makeMember("")] };
+
+  function makePlayer(name){
+    var heroes = {};
+    for (var i = 0; i < HERO_MASTER.length; i++) {
+      heroes[HERO_MASTER[i].name] = makeHeroState(false, 0, 0);
+    }
+    return {
+      name: tr(name || ""),
+      heroes: heroes,
+      customHeroes: [],
+      // 集結1: leaderName + 3 heroes / 参加1〜5: 5人の乗り手枠(各先頭英雄1名)
+      plan: null
+    };
   }
+
   function cloneDef(){
-    return [makeSheet(0), makeSheet(1)];
+    return [makePlayer("プレイヤー1")];
   }
 
-  function uniqueHeroes(list){
-    var out = [], seen = {};
-    if (!list || typeof list.length !== "number") return out;
-    for (var i = 0; i < list.length; i++) {
-      var h = tr(list[i]);
-      if (h && !seen[h]) {
-        seen[h] = 1;
-        out.push(h);
-      }
-    }
-    return out;
-  }
-
-  function normalizeMember(raw){
-    var m = makeMember("");
-    if (!raw || typeof raw !== "object") return m;
-    m.leader = tr(raw.leader);
-    var collected = [];
-    if (raw.owned && typeof raw.owned.length === "number") {
-      for (var i = 0; i < raw.owned.length; i++) {
-        var h = tr(raw.owned[i]);
-        if (h) collected.push(h);
-      }
-    }
-    if (raw.squads && typeof raw.squads.length === "number") {
-      for (var s = 0; s < 6; s++) {
-        if (!raw.squads[s] || typeof raw.squads[s].length !== "number") continue;
-        for (var j = 0; j < 3; j++) {
-          var sh = tr(raw.squads[s][j]);
-          m.squads[s][j] = sh;
-          if (sh) collected.push(sh);
-        }
-      }
-    } else {
-      // 旧データ形式（heroes / teams / riders）からの移行
-      if (raw.heroes && typeof raw.heroes.length === "number") {
-        for (var h0 = 0; h0 < 3; h0++) {
-          var v0 = tr(raw.heroes[h0]);
-          if (v0) collected.push(v0);
-        }
-      }
-      if (raw.teams && typeof raw.teams.length === "number") {
-        for (var t = 0; t < 6; t++) {
-          if (!raw.teams[t] || typeof raw.teams[t].length !== "number") continue;
-          for (var k = 0; k < 3; k++) {
-            var vt = tr(raw.teams[t][k]);
-            if (vt) collected.push(vt);
-          }
-        }
-      }
-      if (raw.riders && typeof raw.riders.length === "number") {
-        for (var r = 0; r < raw.riders.length; r++) {
-          var vr = tr(raw.riders[r]);
-          if (vr) collected.push(vr);
+  function normalizePlayer(raw){
+    var p = makePlayer("");
+    if (!raw || typeof raw !== "object") return p;
+    p.name = tr(raw.name || raw.leader) || "";
+    if (raw.customHeroes && typeof raw.customHeroes.length === "number") {
+      for (var c = 0; c < raw.customHeroes.length; c++) {
+        var cn = tr(raw.customHeroes[c]);
+        if (cn && p.customHeroes.indexOf(cn) < 0) {
+          p.customHeroes.push(cn);
+          p.heroes[cn] = makeHeroState(false, 0, 0);
         }
       }
     }
-    m.owned = uniqueHeroes(collected);
-    syncSquadsFromOwned(m, false);
-    return m;
-  }
-
-  function heroScore(name){
-    if (HERO_PRIORITY[name] !== undefined) return HERO_PRIORITY[name];
-    return 50;
-  }
-
-  // 手持ち英雄一覧から、部隊1〜6（各3枠）のオススメ配置を自動生成
-  function syncSquadsFromOwned(member, overwriteAll){
-    var owned = uniqueHeroes(member.owned);
-    member.owned = owned;
-    var sorted = owned.slice().sort(function(a, b){
-      var diff = heroScore(b) - heroScore(a);
-      if (diff !== 0) return diff;
-      return idxOf(CANDIDATE_HEROES, a) - idxOf(CANDIDATE_HEROES, b);
-    });
-
-    if (overwriteAll) {
-      for (var s = 0; s < 6; s++) member.squads[s] = blankSquad();
-    }
-
-    // 部隊1は主力バフ英雄上位3名を優先
-    var used = {};
-    for (var i = 0; i < 3; i++) {
-      if (overwriteAll || !tr(member.squads[0][i])) {
-        var pick = "";
-        for (var p = 0; p < sorted.length; p++) {
-          if (!used[sorted[p]]) {
-            pick = sorted[p];
-            used[pick] = 1;
-            break;
-          }
+    if (raw.heroes && typeof raw.heroes === "object") {
+      for (var k in raw.heroes) {
+        if (!Object.prototype.hasOwnProperty.call(raw.heroes, k)) continue;
+        var st = raw.heroes[k];
+        if (!p.heroes[k] && p.customHeroes.indexOf(k) < 0) {
+          p.customHeroes.push(k);
         }
-        member.squads[0][i] = pick;
-      } else {
-        used[tr(member.squads[0][i])] = 1;
+        if (st && typeof st === "object") {
+          p.heroes[k] = makeHeroState(st.owned, st.stars, st.skill1);
+        }
       }
     }
-
-    // 部隊2〜6は第1枠に未配置の優先英雄を回し、2〜3枠目にも手持ち英雄を配置
-    var idxCursor = 0;
-    for (var sq = 1; sq < 6; sq++) {
-      for (var sl = 0; sl < 3; sl++) {
-        if (!overwriteAll && tr(member.squads[sq][sl])) continue;
-        var chosen = "";
-        if (sl === 0) {
-          for (var c0 = 0; c0 < sorted.length; c0++) {
-            var cand0 = sorted[(idxCursor + c0) % sorted.length];
-            if (!used[cand0]) {
-              chosen = cand0;
-              used[cand0] = 1;
-              idxCursor = (idxCursor + c0 + 1) % Math.max(1, sorted.length);
-              break;
-            }
-          }
-        }
-        if (!chosen && sorted.length > 0) {
-          chosen = sorted[idxCursor % sorted.length];
-          idxCursor = (idxCursor + 1) % sorted.length;
-        }
-        member.squads[sq][sl] = chosen;
-      }
+    if (raw.plan && typeof raw.plan === "object") {
+      p.plan = raw.plan;
     }
-  }
-
-  function normalizeSheets(rawList){
-    if (!rawList || typeof rawList.length !== "number" || !rawList.length) return null;
-    var out = [];
-    for (var i = 0; i < rawList.length; i++) {
-      var s = rawList[i];
-      if (!s || typeof s !== "object") continue;
-      var listM = s.members || s.groups;
-      var ms = [];
-      if (listM && typeof listM.length === "number" && listM.length > 0) {
-        for (var j = 0; j < listM.length; j++) ms.push(normalizeMember(listM[j]));
-      } else {
-        ms.push(makeMember(""));
-      }
-      out.push({
-        name: tr(s.name) || ("熊罠" + (i + 1)),
-        members: ms
-      });
-    }
-    return out.length ? out : null;
+    return p;
   }
 
   function loadLocal(){
-    var keys = [LS_KEY, OLD_KEY_4, OLD_KEY_3];
-    for (var i = 0; i < keys.length; i++) {
-      try {
-        var raw = localStorage.getItem(keys[i]);
-        if (raw) {
-          var parsed = normalizeSheets(JSON.parse(raw));
-          if (parsed) return parsed;
-        }
-      } catch(e){}
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return null;
+      var arr = JSON.parse(raw);
+      if (!arr || typeof arr.length !== "number" || !arr.length) return null;
+      var out = [];
+      for (var i = 0; i < arr.length; i++) out.push(normalizePlayer(arr[i]));
+      return out.length ? out : null;
+    } catch(e){
+      return null;
     }
-    return null;
   }
 
   var db = loadLocal() || cloneDef();
@@ -415,29 +369,32 @@ input.in{
   function saveLocal(){
     try { localStorage.setItem(LS_KEY, JSON.stringify(db)); } catch(e){}
   }
+
   function setStatus(msg){
     statusMsg = msg;
     var el = document.getElementById("statusBox");
     if (el) el.textContent = msg;
   }
-  function hasData(sheets){
-    if (!sheets) return false;
-    for (var i = 0; i < sheets.length; i++) {
-      for (var j = 0; j < sheets[i].members.length; j++) {
-        var m = sheets[i].members[j];
-        if (tr(m.leader)) return true;
-        if (m.owned && m.owned.length > 0) return true;
+
+  function hasAnyData(list){
+    if (!list) return false;
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (p.name && p.name !== "プレイヤー1") return true;
+      for (var k in p.heroes) {
+        if (p.heroes[k] && p.heroes[k].owned) return true;
       }
     }
     return false;
   }
+
   function pushToGas(){
     saveLocal();
     if (!GAS || typeof fetch === "undefined" || isPulling) {
       setStatus("端末内に保存しました");
       return;
     }
-    setStatus("共有保存を送信中...");
+    setStatus("共有保存中...");
     fetch(GAS, {
       method: "POST",
       mode: "no-cors",
@@ -446,46 +403,49 @@ input.in{
     }).then(function(){
       setStatus("共有保存を送信しました");
     }, function(){
-      setStatus("共有保存に失敗（端末内には保存済み）");
+      setStatus("端末内に保存しました");
     });
   }
+
   function save(sync, redraw){
     saveLocal();
     if (redraw) draw();
     if (syncTimer) clearTimeout(syncTimer);
     if (sync && GAS) syncTimer = setTimeout(pushToGas, 350);
   }
-  function extractSheets(j){
+
+  function extractPlayers(j){
     if (!j) return null;
     if (typeof j === "string") {
       try { j = JSON.parse(j); } catch(e){ return null; }
     }
-    if (typeof j.length === "number") return normalizeSheets(j);
-    if (j.data !== undefined) {
-      if (typeof j.data === "string") {
-        try { return normalizeSheets(JSON.parse(j.data)); } catch(e){}
-      }
-      var d = normalizeSheets(j.data);
-      if (d) return d;
-      if (j.data && j.data.data !== undefined) return normalizeSheets(j.data.data);
+    var target = j;
+    if (j && j.data !== undefined) {
+      target = typeof j.data === "string" ? JSON.parse(j.data) : j.data;
     }
-    return null;
+    if (!target || typeof target.length !== "number" || !target.length) return null;
+    // 旧形式データ（groups / members）は別構造なので無視して現行維持
+    if (target[0] && (target[0].groups || target[0].members)) return null;
+    var out = [];
+    for (var i = 0; i < target.length; i++) out.push(normalizePlayer(target[i]));
+    return out.length ? out : null;
   }
+
   function pull(silent){
     if (!GAS || typeof fetch === "undefined") {
       if (!silent) setStatus("通信非対応");
       return;
     }
-    if (!silent) setStatus("共有データ取得中...");
+    if (!silent) setStatus("取得中...");
     isPulling = true;
     var done = false;
     var timer = setTimeout(function(){
       if (!done) {
         done = true;
         isPulling = false;
-        if (!silent) setStatus("取得タイムアウト（現在の表示を維持）");
+        if (!silent) setStatus("タイムアウト");
       }
-    }, 8000);
+    }, 7000);
     fetch(GAS + "?t=" + Date.now())
       .then(function(r){ if (!r.ok) throw Error("HTTP"); return r.text(); })
       .then(function(txt){
@@ -493,295 +453,224 @@ input.in{
         done = true;
         clearTimeout(timer);
         isPulling = false;
-        var list = extractSheets(txt);
-        if (list && hasData(list)) {
+        var list = extractPlayers(txt);
+        if (list && hasAnyData(list)) {
           db = list;
           saveLocal();
-          if (cur >= db.length) cur = 0;
+          if (curPlayer >= db.length) curPlayer = 0;
           draw();
-          setStatus(silent ? "" : "共有データを反映しました");
+          setStatus(silent ? "" : "最新データを反映しました");
         } else if (!silent) {
-          setStatus("共有データが空か形式が異なります");
+          setStatus("共有データなし（現行維持）");
         }
       }).catch(function(){
         if (done) return;
         done = true;
         clearTimeout(timer);
         isPulling = false;
-        if (!silent) setStatus("取得失敗（現在の表示を維持）");
+        if (!silent) setStatus("取得失敗");
       });
   }
 
-  function getAllHeroChoices(member){
-    var list = CANDIDATE_HEROES.slice();
-    for (var i = 0; i < member.owned.length; i++) {
-      if (idxOf(list, member.owned[i]) < 0) list.push(member.owned[i]);
+  function getFullHeroList(player){
+    var list = [];
+    for (var i = 0; i < HERO_MASTER.length; i++) {
+      list.push(HERO_MASTER[i]);
+    }
+    for (var c = 0; c < player.customHeroes.length; c++) {
+      list.push({ name: player.customHeroes[c], type: "追加", buff: "自由", base: 65 });
     }
     return list;
   }
 
-  function buildRecommendation(member){
-    var owned = uniqueHeroes(member.owned);
-    var sorted = owned.slice().sort(function(a, b){
-      return heroScore(b) - heroScore(a);
-    });
-    var main3 = sorted.slice(0, 3);
-    var sub3 = sorted.slice(3, 6);
-    var hasNguyen = idxOf(owned, "グエン") >= 0;
-    var hasBuffTop = false;
-    for (var i = 0; i < owned.length; i++) {
-      if (heroScore(owned[i]) >= 70) { hasBuffTop = true; break; }
+  function getMasterInfo(name){
+    for (var i = 0; i < HERO_MASTER.length; i++) {
+      if (HERO_MASTER[i].name === name) return HERO_MASTER[i];
     }
+    return { name: name, type: "追加", buff: "自由", base: 65 };
+  }
+
+  // 集結主向けスコア（星数＋遠征スキル1＋基礎適性）
+  function calcRallyScore(name, st){
+    var info = getMasterInfo(name);
+    return st.stars * 30 + st.skill1 * 22 + info.base;
+  }
+
+  // 参加（乗り）向けスコア（遠征スキル1 Lvを最重視＋遠征バフ適性）
+  function calcJoinScore(name, st){
+    var info = getMasterInfo(name);
+    var buffBonus = (info.buff === "与ダメUP" || info.buff === "攻撃UP") ? 45 :
+                    (info.buff === "確率ダメ" || info.buff === "被ダメUP" || info.buff === "ダメUP") ? 28 : 0;
+    return st.skill1 * 40 + buffBonus + st.stars * 8 + Math.round(info.base * 0.3);
+  }
+
+  function getOwnedHeroes(player){
+    var all = getFullHeroList(player);
+    var owned = [];
+    for (var i = 0; i < all.length; i++) {
+      var h = all[i];
+      var st = player.heroes[h.name];
+      if (st && st.owned) {
+        owned.push({
+          name: h.name,
+          type: h.type,
+          buff: h.buff,
+          stars: st.stars,
+          skill1: st.skill1,
+          rallyScore: calcRallyScore(h.name, st),
+          joinScore: calcJoinScore(h.name, st)
+        });
+      }
+    }
+    return owned;
+  }
+
+  function buildAutoPlan(player){
+    var owned = getOwnedHeroes(player);
+    // 1. 集結1の英雄3名（星数＋遠征スキル1が高い順）
+    var byRally = owned.slice().sort(function(a, b){
+      return b.rallyScore - a.rallyScore;
+    });
+    var rallyHeroes = ["", "", ""];
+    var used = {};
+    for (var i = 0; i < 3 && i < byRally.length; i++) {
+      rallyHeroes[i] = byRally[i].name;
+      used[byRally[i].name] = true;
+    }
+
+    // 2. 参加編成5人分（集結1と重複しないように遠征スキル1重視で5名選出）
+    var byJoin = owned.slice().sort(function(a, b){
+      return b.joinScore - a.joinScore;
+    });
+    var joiners = [];
+    for (var j = 0; j < 5; j++) {
+      var picked = "";
+      for (var k = 0; k < byJoin.length; k++) {
+        if (!used[byJoin[k].name]) {
+          picked = byJoin[k].name;
+          used[picked] = true;
+          break;
+        }
+      }
+      joiners.push({
+        memberName: "参加者" + (j + 1),
+        hero: picked
+      });
+    }
+
     return {
-      owned: owned,
-      main3: main3,
-      sub3: sub3,
-      hasNguyen: hasNguyen,
-      hasBuffTop: hasBuffTop
+      leaderName: tr(player.name) || "集結主",
+      rallyHeroes: rallyHeroes,
+      joiners: joiners
     };
   }
 
-  function makeText(){
-    var sh = db[cur] || db[0];
-    var lines = ["[" + sh.name + " 手持ち英雄・熊罠オススメ編成]"];
-    for (var i = 0; i < sh.members.length; i++) {
-      var m = sh.members[i];
-      var rec = buildRecommendation(m);
-      var mName = tr(m.leader) || ("メンバー" + (i + 1));
-      lines.push("■ " + mName);
-      lines.push("  手持ち: " + (rec.owned.length ? rec.owned.join(" / ") : "未登録"));
-      lines.push("  オススメ主力3: " + (rec.main3.length ? rec.main3.join(" / ") : "未登録"));
-      if (rec.sub3.length) {
-        lines.push("  次点候補: " + rec.sub3.join(" / "));
+  function ensurePlan(player, force){
+    if (!player.plan || force) {
+      player.plan = buildAutoPlan(player);
+    }
+    if (!player.plan.rallyHeroes || player.plan.rallyHeroes.length < 3) {
+      player.plan.rallyHeroes = ["", "", ""];
+    }
+    if (!player.plan.joiners || player.plan.joiners.length < 5) {
+      player.plan.joiners = [];
+      for (var i = 0; i < 5; i++) {
+        player.plan.joiners.push({ memberName: "参加者" + (i + 1), hero: "" });
       }
+    }
+    return player.plan;
+  }
+
+  function makeText(){
+    var p = db[curPlayer] || db[0];
+    var plan = ensurePlan(p, false);
+    var lines = [];
+    lines.push("【熊罠6編成：" + (tr(p.name) || "プレイヤー") + "】");
+    lines.push("■ 集結1（" + (tr(plan.leaderName) || "集結主") + "）");
+    lines.push("  ・英雄1: " + (plan.rallyHeroes[0] || "未設定"));
+    lines.push("  ・英雄2: " + (plan.rallyHeroes[1] || "未設定"));
+    lines.push("  ・英雄3: " + (plan.rallyHeroes[2] || "未設定"));
+    lines.push("■ 参加編成（5人分）");
+    for (var i = 0; i < 5; i++) {
+      var j = plan.joiners[i];
+      lines.push("  " + (i + 1) + ". " + (tr(j.memberName) || ("参加者" + (i + 1))) + " ： " + (j.hero || "未設定"));
     }
     return lines.join("\n");
   }
 
-  function renderCheckTab(sh){
-    var h = "";
-    for (var mi = 0; mi < sh.members.length; mi++) {
-      var mem = sh.members[mi];
-      var choices = getAllHeroChoices(mem);
-      var draftVal = customHeroDraft[mi] || "";
-      h += '<div class="box">';
-      h += '<div class="head">';
-      h += '<b>メンバー</b>';
-      h += '<input value="' + esc(mem.leader) + '" placeholder="名前（例：くまぐる）" onchange="window.__renameMember(' + mi + ',this.value)">';
-      if (sh.members.length > 1) {
-        h += '<button type="button" class="danger" onclick="window.__delMember(' + mi + ')">削除</button>';
-      }
-      h += '</div>';
-
-      h += '<div class="lbl">手持ち英雄をチェック（' + mem.owned.length + '人選択中）</div>';
-      h += '<div class="check-grid">';
-      for (var ci = 0; ci < choices.length; ci++) {
-        var heroName = choices[ci];
-        var checked = idxOf(mem.owned, heroName) >= 0;
-        var sc = heroScore(heroName);
-        var badge = sc >= 85 ? " ★" : (sc >= 70 ? " ◎" : "");
-        h += '<label class="chk-item ' + (checked ? "checked" : "") + '">';
-        h += '<input type="checkbox" ' + (checked ? "checked" : "") + ' onchange="window.__toggleHero(' + mi + ',\'' + esc(heroName) + '\',this.checked)">';
-        h += '<span>' + esc(heroName + badge) + '</span>';
-        h += '</label>';
-      }
-      h += '</div>';
-
-      h += '<div style="display:flex;gap:8px;align-items:center">';
-      h += '<input class="in" placeholder="一覧にない英雄名を追加" value="' + esc(draftVal) + '" oninput="window.__draftCustom(' + mi + ',this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.__addCustomHero(' + mi + ')}">';
-      h += '<button type="button" class="sub" onclick="window.__addCustomHero(' + mi + ')">追加</button>';
-      h += '</div>';
-
-      h += '<div class="subtle">★：与ダメ/攻撃UP主力 ／ ◎：確率ダメUP・被ダメUP枠</div>';
-      h += '</div>';
+  function renderSelect(val, ownedList, onChangeCode){
+    var opts = ['<option value=""' + (!val ? ' selected' : '') + '>未設定</option>'];
+    var found = !val;
+    for (var i = 0; i < ownedList.length; i++) {
+      var h = ownedList[i];
+      var sel = (h.name === val) ? ' selected' : '';
+      if (sel) found = true;
+      var label = h.name + "（★" + h.stars + " / スキル" + h.skill1 + "）";
+      opts.push('<option value="' + esc(h.name) + '"' + sel + '>' + esc(label) + '</option>');
     }
-    h += '<button type="button" onclick="window.__addMember()">+ メンバーを追加</button>';
-    return h;
+    if (!found && val) {
+      opts.splice(1, 0, '<option value="' + esc(val) + '" selected>' + esc(val) + '</option>');
+    }
+    return '<select class="sel" onchange="' + onChangeCode + '">' + opts.join("") + '</select>';
   }
 
-  function renderCardsTab(sh){
-    var h = '<div class="subtle">スクショと同じ6部隊（各3枠）レイアウトです。チェックした英雄から自動配置されます。</div>';
-    for (var mi = 0; mi < sh.members.length; mi++) {
-      var mem = sh.members[mi];
-      syncSquadsFromOwned(mem, false);
-      var mName = tr(mem.leader) || ("メンバー" + (mi + 1));
-      h += '<div class="box">';
-      h += '<div style="font-size:16px;font-weight:800">' + esc(mName) + '</div>';
-      for (var s = 0; s < 6; s++) {
-        h += '<div class="squad-block">';
-        h += '<div class="squad-title">部隊' + (s + 1) + '</div>';
-        h += '<div class="squad-grid">';
-        for (var sl = 0; sl < 3; sl++) {
-          var val = tr(mem.squads[s][sl]);
-          h += '<div class="slot-card">';
-          h += '<div class="slot-lbl">英雄' + (sl + 1) + '</div>';
-          h += '<div class="slot-val ' + (val ? "" : "empty") + '">' + esc(val || "未設定") + '</div>';
-          h += '</div>';
-        }
-        h += '</div>';
-        h += '</div>';
-      }
-      h += '</div>';
+  function renderInputTab(player){
+    var allHeroes = getFullHeroList(player);
+    var ownedCount = 0;
+    for (var c = 0; c < allHeroes.length; c++) {
+      if (player.heroes[allHeroes[c].name] && player.heroes[allHeroes[c].name].owned) ownedCount++;
     }
-    return h;
-  }
 
-  function renderRecTab(sh){
-    var h = '<div class="subtle">手持ち英雄をもとに、熊罠で使いやすい主力3名と次点候補を提案します。</div>';
-    for (var mi = 0; mi < sh.members.length; mi++) {
-      var mem = sh.members[mi];
-      var rec = buildRecommendation(mem);
-      var mName = tr(mem.leader) || ("メンバー" + (mi + 1));
-      h += '<div class="box">';
-      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">';
-      h += '<b style="font-size:15px">' + esc(mName) + '</b>';
-      h += '<button type="button" class="sub" onclick="window.__applyRecToSquads(' + mi + ')">このオススメで部隊1〜6を更新</button>';
-      h += '</div>';
-
-      if (!rec.owned.length) {
-        h += '<div class="warn-box">手持ち英雄が未チェックです。「英雄チェック」タブから選択してください。</div>';
-        h += '</div>';
-        continue;
-      }
-
-      h += '<div class="rec-box">';
-      h += '<div class="rec-title">オススメ主力3人（集結・先頭向け）</div>';
-      h += '<div class="tag-row">';
-      for (var i = 0; i < rec.main3.length; i++) {
-        h += '<span class="hero-chip top">' + (i + 1) + '. ' + esc(rec.main3[i]) + '</span>';
-      }
-      h += '</div>';
-      if (rec.sub3.length) {
-        h += '<div class="rec-line"><b>次点・乗り枠候補：</b>' + esc(rec.sub3.join(" / ")) + '</div>';
-      }
-      h += '</div>';
-
-      if (!rec.hasBuffTop) {
-        h += '<div class="warn-box">与ダメUP・攻撃UP系の主力英雄が未選択です。ジェシー／ジャセル／ソユン／レイナ／ジェロニモ等の所持を確認してみてください。</div>';
-      }
-      if (rec.hasNguyen) {
-        h += '<div class="subtle">※ グエンを含める場合は、集結主と役割が被らないか確認してください。</div>';
-      }
-      h += '</div>';
-    }
-    return h;
-  }
-
-  function draw(){
-    var el = rootEl();
-    if (!el) return;
-    if (!db.length) db = cloneDef();
-    if (cur >= db.length) cur = 0;
-    var sh = db[cur];
-
-    var h = '<h2 style="margin:0">熊罠 手持ち英雄＆オススメ編成</h2>';
-    h += '<div class="row-tabs">';
-    h += '<button type="button" class="' + (view === "check" ? "on" : "") + '" onclick="window.__setView(\'check\')">英雄チェック</button>';
-    h += '<button type="button" class="' + (view === "cards" ? "on" : "") + '" onclick="window.__setView(\'cards\')">個人カード（6部隊）</button>';
-    h += '<button type="button" class="' + (view === "rec" ? "on" : "") + '" onclick="window.__setView(\'rec\')">熊罠オススメ編成</button>';
-    h += '<button type="button" onclick="window.__textBtn()">テキスト化</button>';
-    h += '<button type="button" onclick="window.__pull()">最新を取得</button>';
-    h += '<span class="msg" id="statusBox">' + esc(statusMsg) + '</span>';
-    h += '</div>';
-
-    h += '<div class="row-tabs">';
-    for (var si = 0; si < db.length; si++) {
-      h += '<button type="button" class="' + (si === cur ? "on" : "") + '" onclick="window.__setSheet(' + si + ')">' + esc(db[si].name) + '</button>';
-    }
-    h += '<button type="button" onclick="window.__addSheet()">+ 熊罠追加</button>';
+    var h = '';
+    h += '<div class="box">';
+    h += '<div class="head">';
+    h += '<b>プレイヤー名</b>';
+    h += '<input value="' + esc(player.name) + '" placeholder="名前を入力" onchange="window.__renamePlayer(this.value)">';
     if (db.length > 1) {
-      h += '<button type="button" class="danger" onclick="window.__delSheet()">シート削除</button>';
+      h += '<button type="button" class="danger" onclick="window.__delPlayer()">削除</button>';
     }
     h += '</div>';
 
-    if (showTextBox) {
-      h += '<div class="box"><b>テキスト出力</b><textarea class="copy-area" id="plainTextBox" readonly></textarea></div>';
-    }
+    h += '<div class="row-tabs" style="justify-content:space-between">';
+    h += '<span class="lbl">所持チェック：' + ownedCount + ' / ' + allHeroes.length + '人</span>';
+    h += '<button type="button" class="' + (filterOwnedOnly ? 'on' : '') + '" onclick="window.__toggleFilter()">' + (filterOwnedOnly ? '所持のみ表示中' : '所持のみ絞り込み') + '</button>';
+    h += '</div>';
 
-    if (view === "check") {
-      h += renderCheckTab(sh);
-    } else if (view === "cards") {
-      h += renderCardsTab(sh);
-    } else {
-      h += renderRecTab(sh);
-    }
+    h += '<div style="display:flex;gap:6px">';
+    h += '<input class="in" placeholder="一覧にない英雄名を追加" value="' + esc(customNameDraft) + '" oninput="window.__draftCustom(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.__addCustom()}">';
+    h += '<button type="button" class="sub" style="white-space:nowrap" onclick="window.__addCustom()">+ 追加</button>';
+    h += '</div>';
 
-    el.innerHTML = h;
-    if (showTextBox) {
-      var ta = document.getElementById("plainTextBox");
-      if (ta) ta.value = makeText();
-    }
-  }
+    h += '<div class="hero-list">';
+    for (var i = 0; i < allHeroes.length; i++) {
+      var hero = allHeroes[i];
+      var st = player.heroes[hero.name] || makeHeroState(false, 0, 0);
+      if (filterOwnedOnly && !st.owned) continue;
 
-  window.__setView = function(v){ view = v; statusMsg = ""; draw(); };
-  window.__setSheet = function(i){ cur = i; customHeroDraft = {}; draw(); };
-  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
-  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
-  window.__addMember = function(){ db[cur].members.push(makeMember("")); save(true, true); };
-  window.__delMember = function(mi){
-    if (db[cur].members.length > 1) {
-      db[cur].members.splice(mi, 1);
-      save(true, true);
-    }
-  };
-  window.__renameMember = function(mi, v){ db[cur].members[mi].leader = tr(v); save(true, false); };
-  window.__toggleHero = function(mi, heroName, isChecked){
-    var mem = db[cur].members[mi];
-    var list = uniqueHeroes(mem.owned);
-    var pos = idxOf(list, heroName);
-    if (isChecked && pos < 0) list.push(heroName);
-    if (!isChecked && pos >= 0) list.splice(pos, 1);
-    mem.owned = list;
-    syncSquadsFromOwned(mem, true);
-    save(true, true);
-  };
-  window.__draftCustom = function(mi, v){ customHeroDraft[mi] = v; };
-  window.__addCustomHero = function(mi){
-    var name = tr(customHeroDraft[mi] || "");
-    if (!name) return;
-    var mem = db[cur].members[mi];
-    var list = uniqueHeroes(mem.owned);
-    if (idxOf(list, name) < 0) list.push(name);
-    mem.owned = list;
-    customHeroDraft[mi] = "";
-    syncSquadsFromOwned(mem, true);
-    save(true, true);
-  };
-  window.__applyRecToSquads = function(mi){
-    syncSquadsFromOwned(db[cur].members[mi], true);
-    setStatus("部隊1〜6をオススメ編成に更新しました");
-    save(true, true);
-  };
-  window.__textBtn = function(){
-    showTextBox = !showTextBox;
-    draw();
-    if (showTextBox) {
-      var ta = document.getElementById("plainTextBox");
-      var txt = makeText();
-      if (ta) {
-        ta.value = txt;
-        try { ta.focus(); ta.select(); } catch(e){}
+      var isTopBuff = (hero.buff === "与ダメUP" || hero.buff === "攻撃UP");
+      h += '<div class="hero-card ' + (st.owned ? 'owned' : '') + '">';
+      h += '<div class="hero-top">';
+      h += '<label class="hero-chk">';
+      h += '<input type="checkbox" ' + (st.owned ? 'checked' : '') + ' onchange="window.__toggleOwned(\'' + esc(hero.name) + '\',this.checked)">';
+      h += '<span>' + esc(hero.name) + '</span>';
+      h += '</label>';
+      h += '<div style="display:flex;gap:4px;align-items:center">';
+      h += '<span class="tag">' + esc(hero.type) + '</span>';
+      h += '<span class="tag ' + (isTopBuff ? 'buff' : '') + '">' + esc(hero.buff) + '</span>';
+      h += '</div>';
+      h += '</div>';
+
+      h += '<div class="ctrl-row">';
+      // 星数（★0〜5）
+      h += '<div class="ctrl-box">';
+      h += '<div class="ctrl-lbl">星数（★' + st.stars + '）</div>';
+      h += '<div class="pill-group">';
+      for (var s = 0; s <= 5; s++) {
+        h += '<button type="button" class="pill ' + (st.stars === s ? 'on-star' : '') + '" onclick="window.__setStar(\'' + esc(hero.name) + '\',' + s + ')">' + s + '</button>';
       }
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function(){
-            setStatus("コピーしました");
-          }, function(){
-            setStatus("テキスト欄からコピーしてください");
-          });
-        }
-      } catch(e){}
-    }
-  };
-  window.__pull = function(){ pull(false); };
+      h += '</div>';
+      h += '</div>';
 
-  try {
-    draw();
-    if (!hasData(db)) pull(true);
-  } catch(e) {
-    rootEl().innerHTML = '<div class="box">エラー：' + esc(e.message || e) + '</div>';
-  }
-})();
-</script>
-</body>
-</html>
+      // 遠征スキル1（Lv.0〜5）
+      h += '<div class="ctrl-box">';
+      h += '<div class="ctrl-lbl">遠征スキル1（Lv.' + st.skill1 + '）</div>';
