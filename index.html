@@ -387,27 +387,26 @@ try {
       if (a.blank !== b.blank) return a.blank ? 1 : -1;
       if (a.poolLen === 0 && b.poolLen > 0) return 1;
       if (a.poolLen > 0 && b.poolLen === 0) return -1;
-      if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
-      if (a.m !== b.m) return a.m - b.m;
-      return a.t - b.t;
+      if (a.t !== b.t) return a.t - b.t;
+      return a.m - b.m;
     });
 
     function calcStepCost(rm, rt, cand, ci){
       if (cand === NONE_VAL) {
-        return hasBlank[rm] ? 25 : 4500;
+        return hasBlank[rm] ? 20 : 6000;
       }
       var rCnt = usedByRider[rm][cand] || 0;
       var tCnt = usedInTarget[rt][cand] || 0;
       var cost = ci;
-      if (rCnt > 0) cost += 2200 * rCnt;
-      if (tCnt > 0) cost += 2200 * tCnt;
-      if (rCnt >= MAX_SAME_HERO_PER_RIDER) cost += 12000 * (rCnt - MAX_SAME_HERO_PER_RIDER + 1);
-      if (tCnt >= MAX_HEROES_PER_TARGET) cost += 12000 * (tCnt - MAX_HEROES_PER_TARGET + 1);
-      if (hasBlank[rm]) cost += 600;
+      if (tCnt >= 1) cost += 5000 * tCnt;
+      if (rCnt >= 1) cost += 3500 * rCnt;
+      if (tCnt >= MAX_HEROES_PER_TARGET) cost += 25000 * (tCnt - MAX_HEROES_PER_TARGET + 1);
+      if (rCnt >= MAX_SAME_HERO_PER_RIDER) cost += 25000 * (rCnt - MAX_SAME_HERO_PER_RIDER + 1);
+      if (hasBlank[rm] && (tCnt >= 1 || rCnt >= 1)) cost += 1500;
       return cost;
     }
 
-    var stepLimit = 120000;
+    var stepLimit = 200000;
     var steps = 0;
 
     function solveSlots(idx, curScore, bestState){
