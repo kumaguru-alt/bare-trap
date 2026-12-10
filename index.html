@@ -27,6 +27,7 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:9px;
 .hchk input{width:19px;height:19px;margin:0}
 .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#eef2f7;color:#5c6678}
 .tag.buff{background:#fff8e6;color:#8c5a00}
+.tag.ride{background:#e8f5ee;color:#1e6b43}
 .ctrl2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .cbox{background:#f4f6fa;border-radius:8px;padding:6px 8px;display:grid;gap:4px}
 .clbl{font-size:11px;font-weight:700;color:#5c6678}
@@ -51,36 +52,51 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var KEY = "kuma_6squad_hero_v4";
+  var KEY = "kuma_6squad_hero_v5";
 
+  // 乗りの第1英雄専用（集結主の英雄には入れない）
+  var RIDE_ONLY = {
+    "ジェシー": true,
+    "ジャセル": true,
+    "ソユン": true
+  };
+
+  // 日本版『ホワイトアウト・サバイバル』英雄一覧（名前・兵種・役割タグ・基礎評価）
   var HEROES = [
-    ["ジェロニモ","歩兵","与ダメUP",98],
-    ["レイナ","槍兵","与ダメUP",96],
-    ["ジェシー","槍兵","与ダメUP",94],
-    ["ジャセル","弓兵","与ダメUP",94],
-    ["ソユン","弓兵","攻撃UP",92],
-    ["ミア","槍兵","確率ダメ",86],
-    ["リオン","弓兵","確率ダメ",82],
-    ["グエン","弓兵","被ダメUP",80],
-    ["ナタリア","歩兵","攻撃UP",76],
-    ["ヘクター","歩兵","ダメUP",75],
-    ["ノラ","槍兵","ダメUP",73],
-    ["ブラッドリー","弓兵","攻撃UP",72],
-    ["フレンダー","歩兵","攻撃UP",68],
-    ["アロンゾ","弓兵","攻撃UP",66],
-    ["フリント","歩兵","通常",58],
-    ["フィリー","槍兵","攻撃UP",60],
-    ["ローガン","歩兵","通常",52],
-    ["グレッグ","弓兵","通常",54],
-    ["アフモス","歩兵","通常",50],
-    ["リン","弓兵","通常",50],
-    ["モリー","槍兵","通常",48],
-    ["ジンマン","弓兵","通常",44],
-    ["セルゲイ","歩兵","防御系",38],
-    ["パトリック","槍兵","HP系",35],
-    ["バシティ","弓兵","防御系",34],
-    ["ジーナ","弓兵","体力系",30]
+    ["ジェシー","槍兵","乗り専用・与ダメUP",98],
+    ["ジャセル","弓兵","乗り専用・与ダメUP",98],
+    ["ソユン","弓兵","乗り専用・攻撃UP",96],
+    ["ジェロニモ","歩兵","集結主力・与ダメUP",96],
+    ["レイナ","槍兵","集結/乗り・与ダメUP",94],
+    ["ミア","槍兵","集結/乗り・確率ダメ",88],
+    ["グエン","弓兵","集結/乗り・被ダメUP",86],
+    ["ヘクター","歩兵","集結主力・ダメUP",85],
+    ["ウー・ミン","歩兵","集結主力・攻撃UP",84],
+    ["ブレッドリー","弓兵","集結主力・攻撃UP",83],
+    ["ノラ","槍兵","集結主力・ダメUP",82],
+    ["レネ","槍兵","集結主力・攻撃UP",80],
+    ["リオン","弓兵","乗り候補・確率ダメ",78],
+    ["ナタリア","歩兵","集結主力・攻撃UP",77],
+    ["アフモス","歩兵","集結主力",74],
+    ["リン","弓兵","集結主力",73],
+    ["グレッグ","弓兵","集結主力",70],
+    ["ローガン","歩兵","集結主力",68],
+    ["フリント","歩兵","集結主力",66],
+    ["フィリー","槍兵","集結/乗り・攻撃UP",65],
+    ["アロンゾ","弓兵","集結主力・攻撃UP",64],
+    ["モリー","槍兵","集結主力",56],
+    ["ジンマン","弓兵","集結主力",52],
+    ["セルゲイ","歩兵","防衛向け",42],
+    ["パトリック","槍兵","防衛向け",40],
+    ["バシティ","弓兵","防衛向け",38],
+    ["ジーナ","弓兵","野獣向け",34]
   ];
+
+  // 旧表記から日本版表記への自動変換マップ
+  var NAME_ALIAS = {
+    "ブラッドリー": "ブレッドリー",
+    "フレンダー": "ヘクター"
+  };
 
   var state = {
     tab: "input",
@@ -105,6 +121,10 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
     if (isNaN(n)) return a;
     return n < a ? a : (n > b ? b : n);
   }
+  function canonName(name){
+    var n = tr(name);
+    return NAME_ALIAS[n] || n;
+  }
   function makeH(owned, stars, skill1){
     return { owned: !!owned, stars: clamp(stars,0,5), skill1: clamp(skill1,0,5) };
   }
@@ -118,10 +138,10 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
     if (!raw || typeof raw !== "object") return p;
     if (Array.isArray(raw.custom)) {
       for (var c = 0; c < raw.custom.length; c++) {
-        var cn = tr(raw.custom[c]);
-        if (cn && p.custom.indexOf(cn) < 0) {
+        var cn = canonName(raw.custom[c]);
+        if (cn && !p.hmap[cn] && p.custom.indexOf(cn) < 0) {
           p.custom.push(cn);
-          if (!p.hmap[cn]) p.hmap[cn] = makeH(false,0,0);
+          p.hmap[cn] = makeH(false,0,0);
         }
       }
     }
@@ -130,28 +150,42 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
       for (var k in src) {
         if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
         var st = src[k];
-        if (!p.hmap[k]) {
-          p.hmap[k] = makeH(false,0,0);
-          if (p.custom.indexOf(k) < 0) p.custom.push(k);
+        var ck = canonName(k);
+        if (!p.hmap[ck]) {
+          p.hmap[ck] = makeH(false,0,0);
+          if (p.custom.indexOf(ck) < 0) p.custom.push(ck);
         }
-        if (st && typeof st === "object") p.hmap[k] = makeH(st.owned, st.stars, st.skill1);
+        if (st && typeof st === "object") p.hmap[ck] = makeH(st.owned, st.stars, st.skill1);
       }
     }
-    if (raw.plan && typeof raw.plan === "object") p.plan = raw.plan;
+    if (raw.plan && typeof raw.plan === "object") {
+      p.plan = raw.plan;
+      if (Array.isArray(p.plan.rally)) {
+        for (var r = 0; r < p.plan.rally.length; r++) p.plan.rally[r] = canonName(p.plan.rally[r]);
+      }
+      if (Array.isArray(p.plan.joiners)) {
+        for (var j = 0; j < p.plan.joiners.length; j++) {
+          if (p.plan.joiners[j]) p.plan.joiners[j].hero = canonName(p.plan.joiners[j].hero);
+        }
+      }
+    }
     return p;
   }
 
   function loadStore(){
-    try {
-      var raw = localStorage.getItem(KEY);
-      if (raw) {
-        var arr = JSON.parse(raw);
-        if (Array.isArray(arr) && arr.length) {
-          state.players = arr.map(normPlayer);
-          return;
+    var keys = [KEY, "kuma_6squad_hero_v4", "kuma_6squad_hero_db_v3"];
+    for (var ki = 0; ki < keys.length; ki++) {
+      try {
+        var raw = localStorage.getItem(keys[ki]);
+        if (raw) {
+          var arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length) {
+            state.players = arr.map(normPlayer);
+            return;
+          }
         }
-      }
-    } catch(e){}
+      } catch(e){}
+    }
     state.players = [makePlayer("プレイヤー1")];
   }
 
@@ -184,7 +218,7 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
         .then(function(txt){
           var j = JSON.parse(txt);
           var d = j && j.data !== undefined ? (typeof j.data === "string" ? JSON.parse(j.data) : j.data) : j;
-          if (Array.isArray(d) && d.length && d[0] && d[0].hmap) {
+          if (Array.isArray(d) && d.length && d[0] && (d[0].hmap || d[0].heroes)) {
             state.players = d.map(normPlayer);
             if (state.pIdx >= state.players.length) state.pIdx = 0;
             saveStore(false);
@@ -203,7 +237,7 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
       list.push({ name: HEROES[i][0], type: HEROES[i][1], buff: HEROES[i][2], base: HEROES[i][3] });
     }
     for (var c = 0; c < p.custom.length; c++) {
-      list.push({ name: p.custom[c], type: "追加", buff: "自由", base: 65 });
+      list.push({ name: p.custom[c], type: "追加", buff: "自由入力", base: 65 });
     }
     return list;
   }
@@ -215,40 +249,74 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
       var h = all[i];
       var st = p.hmap[h.name] || makeH(false,0,0);
       if (st.owned) {
-        var bBonus = (h.buff === "与ダメUP" || h.buff === "攻撃UP") ? 45 :
-                     (h.buff === "確率ダメ" || h.buff === "被ダメUP" || h.buff === "ダメUP") ? 28 : 0;
+        var isRideOnly = !!RIDE_ONLY[h.name];
+        var rideBonus = isRideOnly ? 120 :
+                        (h.buff.indexOf("与ダメUP") >= 0 || h.buff.indexOf("攻撃UP") >= 0) ? 45 :
+                        (h.buff.indexOf("確率ダメ") >= 0 || h.buff.indexOf("被ダメUP") >= 0 || h.buff.indexOf("ダメUP") >= 0) ? 28 : 0;
         out.push({
           name: h.name,
           type: h.type,
           buff: h.buff,
           stars: st.stars,
           skill1: st.skill1,
-          rallySc: st.stars * 30 + st.skill1 * 22 + h.base,
-          joinSc: st.skill1 * 40 + bBonus + st.stars * 8 + Math.round(h.base * 0.3)
+          rideOnly: isRideOnly,
+          rallySc: st.stars * 35 + st.skill1 * 24 + h.base,
+          joinSc: rideBonus + st.skill1 * 45 + st.stars * 6 + Math.round(h.base * 0.2)
         });
       }
     }
     return out;
   }
 
+  // ジェシー・ジャセル・ソユンは集結主の英雄に入れず、乗りの第1英雄（参加編成）に優先配置
   function makeAutoPlan(p){
     var owned = getOwnedList(p);
     var used = {};
-    var rallySorted = owned.slice().sort(function(a,b){ return b.rallySc - a.rallySc; });
+
+    // 1. 集結1の英雄3名（ジェシー・ジャセル・ソユンを除外し、歩・槍・弓のバランスも優先）
+    var rallyCandidates = owned.filter(function(h){ return !h.rideOnly; }).sort(function(a,b){
+      return b.rallySc - a.rallySc;
+    });
+
     var rally = ["","",""];
-    for (var i = 0; i < 3; i++) {
-      for (var r = 0; r < rallySorted.length; r++) {
-        var hn = rallySorted[r].name;
-        if (!used[hn]) { rally[i] = hn; used[hn] = 1; break; }
+    var usedTypes = {};
+    // まず兵種（歩兵・槍兵・弓兵）が揃うように上位から選出
+    for (var tPass = 0; tPass < 3; tPass++) {
+      for (var r1 = 0; r1 < rallyCandidates.length; r1++) {
+        var c1 = rallyCandidates[r1];
+        if (!used[c1.name] && (c1.type === "歩兵" || c1.type === "槍兵" || c1.type === "弓兵") && !usedTypes[c1.type]) {
+          rally[tPass] = c1.name;
+          used[c1.name] = 1;
+          usedTypes[c1.type] = 1;
+          break;
+        }
       }
     }
+    // まだ空いている集結枠があれば残り候補からスコア順で埋める
+    for (var fill = 0; fill < 3; fill++) {
+      if (rally[fill]) continue;
+      for (var r2 = 0; r2 < rallyCandidates.length; r2++) {
+        var c2 = rallyCandidates[r2];
+        if (!used[c2.name]) {
+          rally[fill] = c2.name;
+          used[c2.name] = 1;
+          break;
+        }
+      }
+    }
+
+    // 2. 参加編成5人分（ジェシー・ジャセル・ソユン＋残り遠征バフ英雄を重複なしで選出）
     var joinSorted = owned.slice().sort(function(a,b){ return b.joinSc - a.joinSc; });
     var joiners = [];
     for (var j = 0; j < 5; j++) {
       var pick = "";
       for (var k = 0; k < joinSorted.length; k++) {
         var jn = joinSorted[k].name;
-        if (!used[jn]) { pick = jn; used[jn] = 1; break; }
+        if (!used[jn]) {
+          pick = jn;
+          used[jn] = 1;
+          break;
+        }
       }
       joiners.push({ name: "参加者" + (j + 1), hero: pick });
     }
@@ -272,7 +340,7 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
     lines.push("  ・英雄1: " + (pl.rally[0] || "未設定"));
     lines.push("  ・英雄2: " + (pl.rally[1] || "未設定"));
     lines.push("  ・英雄3: " + (pl.rally[2] || "未設定"));
-    lines.push("■ 参加編成（5人分）");
+    lines.push("■ 参加編成（乗り第1英雄・5人分）");
     for (var i = 0; i < 5; i++) {
       lines.push("  " + (i + 1) + ". " + (tr(pl.joiners[i].name) || ("参加者" + (i + 1))) + " ： " + (pl.joiners[i].hero || "未設定"));
     }
@@ -285,9 +353,12 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
     for (var i = 0; i < owned.length; i++) {
       var h = owned[i];
       var isSel = (h.name === curVal);
+      // 集結1のプルダウンには乗り専用（ジェシー・ジャセル・ソユン）を出さない
+      if (role === "rally" && h.rideOnly && !isSel) continue;
       if (!isSel && usedMap[h.name]) continue;
       if (isSel) hasCur = true;
-      opts.push('<option value="' + esc(h.name) + '"' + (isSel ? " selected" : "") + '>' + esc(h.name + "（★" + h.stars + " / スキル" + h.skill1 + "）") + '</option>');
+      var suffix = h.rideOnly ? "（乗り専用 / スキル" + h.skill1 + "）" : "（★" + h.stars + " / スキル" + h.skill1 + "）";
+      opts.push('<option value="' + esc(h.name) + '"' + (isSel ? " selected" : "") + '>' + esc(h.name + suffix) + '</option>');
     }
     if (!hasCur && curVal) {
       opts.splice(1, 0, '<option value="' + esc(curVal) + '" selected>' + esc(curVal) + '</option>');
@@ -302,20 +373,22 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
       if (p.hmap[all[i].name] && p.hmap[all[i].name].owned) cnt++;
     }
     var h = '<div class="box">';
-    h += '<div class="head"><b>プレイヤー</b><input id="pName" value="' + esc(p.name) + '" placeholder="名前">';
+    h += '<div class="head"><b>プレイヤー名</b><input id="pName" value="' + esc(p.name) + '" placeholder="名前を入力">';
     if (state.players.length > 1) h += '<button type="button" class="danger" data-act="delP">削除</button>';
     h += '</div>';
-    h += '<div class="row" style="justify-content:space-between"><span class="lbl">所持：' + cnt + ' / ' + all.length + '人</span><button type="button" class="' + (state.ownedOnly ? "on" : "") + '" data-act="filter">' + (state.ownedOnly ? "所持のみ表示中" : "所持のみ絞り込み") + '</button></div>';
+    h += '<div class="row" style="justify-content:space-between"><span class="lbl">所持チェック：' + cnt + ' / ' + all.length + '人</span><button type="button" class="' + (state.ownedOnly ? "on" : "") + '" data-act="filter">' + (state.ownedOnly ? "所持のみ表示中" : "所持のみ絞り込み") + '</button></div>';
     h += '<div class="row"><input class="in" style="flex:1" id="cDraft" placeholder="一覧にない英雄名を追加" value="' + esc(state.customDraft) + '"><button type="button" class="sub" data-act="addC">+ 追加</button></div>';
+    h += '<div class="subtxt">※ ジェシー・ジャセル・ソユンは参加（乗り）の第1英雄専用として編成されます。</div>';
 
     for (var k = 0; k < all.length; k++) {
       var item = all[k];
       var st = p.hmap[item.name] || makeH(false,0,0);
       if (state.ownedOnly && !st.owned) continue;
-      var isBuff = (item.buff === "与ダメUP" || item.buff === "攻撃UP");
+      var isRide = !!RIDE_ONLY[item.name];
+      var isBuff = (!isRide && item.buff.indexOf("UP") >= 0);
       h += '<div class="hcard ' + (st.owned ? "owned" : "") + '">';
       h += '<div class="htop"><label class="hchk"><input type="checkbox" class="js-own" data-h="' + esc(item.name) + '" ' + (st.owned ? "checked" : "") + '><span>' + esc(item.name) + '</span></label>';
-      h += '<div class="row"><span class="tag">' + esc(item.type) + '</span><span class="tag ' + (isBuff ? "buff" : "") + '">' + esc(item.buff) + '</span></div></div>';
+      h += '<div class="row"><span class="tag">' + esc(item.type) + '</span><span class="tag ' + (isRide ? "ride" : (isBuff ? "buff" : "")) + '">' + esc(item.buff) + '</span></div></div>';
 
       h += '<div class="ctrl2">';
       h += '<div class="cbox"><div class="clbl">星数（★' + st.stars + '）</div><div class="pills">';
@@ -341,12 +414,12 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
     for (var i = 0; i < 3; i++) if (pl.rally[i]) used[pl.rally[i]] = 1;
     for (var j = 0; j < 5; j++) if (pl.joiners[j].hero) used[pl.joiners[j].hero] = 1;
 
-    var h = '<div class="row" style="justify-content:space-between"><span class="subtxt">所持 ' + owned.length + '人から重複なしで配置</span><button type="button" class="sub" data-act="replan">自動再編成</button></div>';
+    var h = '<div class="row" style="justify-content:space-between"><span class="subtxt">所持 ' + owned.length + '人から重複なしで提案</span><button type="button" class="sub" data-act="replan">自動再編成</button></div>';
     if (!owned.length) {
       h += '<div class="box"><div class="warn">「1. 英雄入力」で所持英雄にチェックを入れてください。</div></div>';
     }
 
-    h += '<div class="scard rally"><div class="shdr"><span class="badge">集結 1</span><span class="subtxt">乗り手1名＋英雄3名</span></div>';
+    h += '<div class="scard rally"><div class="shdr"><span class="badge">集結 1</span><span class="subtxt">乗り専用（ジェシー/ジャセル/ソユン）除外</span></div>';
     h += '<div class="srow"><span class="srole">乗り手</span><input class="in" id="plLeader" style="max-width:240px;padding:6px 9px" value="' + esc(pl.leader) + '" placeholder="乗り手名"></div>';
     for (var r = 0; r < 3; r++) {
       h += '<div class="srow"><span class="srole">英雄 ' + (r + 1) + '</span>' + selHtml(pl.rally[r], owned, used, "rally", r) + '</div>';
@@ -355,9 +428,9 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
 
     for (var n = 0; n < 5; n++) {
       var jx = pl.joiners[n];
-      h += '<div class="scard"><div class="shdr"><span class="badge join">参加編成 ' + (n + 1) + '</span><span class="subtxt">重複なし</span></div>';
+      h += '<div class="scard"><div class="shdr"><span class="badge join">参加編成 ' + (n + 1) + '</span><span class="subtxt">乗り第1英雄（重複なし）</span></div>';
       h += '<div class="srow"><span class="srole">参加枠 ' + (n + 1) + '</span><input class="in js-jname" data-idx="' + n + '" style="max-width:240px;padding:6px 9px" value="' + esc(jx.name) + '" placeholder="参加者' + (n + 1) + '"></div>';
-      h += '<div class="srow"><span class="srole">英雄</span>' + selHtml(jx.hero, owned, used, "joiner", n) + '</div>';
+      h += '<div class="srow"><span class="srole">第1英雄</span>' + selHtml(jx.hero, owned, used, "joiner", n) + '</div>';
       h += '</div>';
     }
     return h;
@@ -381,4 +454,109 @@ textarea.ta{width:100%;min-height:170px;padding:10px;border:1px solid #cfd6e2;bo
 
     h += '<div class="row">';
     for (var i = 0; i < state.players.length; i++) {
-      h += '<button type="button" class="' + (i === state.pIdx ? "on" : "") + '" data-act="selP" data-
+      h += '<button type="button" class="' + (i === state.pIdx ? "on" : "") + '" data-act="selP" data-v="' + i + '">' + esc(state.players[i].name || ("プレイヤー" + (i + 1))) + '</button>';
+    }
+    h += '<button type="button" data-act="addP">+ 人を追加</button>';
+    h += '</div>';
+
+    if (state.showText) {
+      h += '<div class="box"><div class="lbl">テキスト出力</div><textarea class="ta" id="outTa" readonly></textarea></div>';
+    }
+    h += (state.tab === "input") ? renderInput(p) : renderPlan(p);
+    app.innerHTML = h;
+
+    if (state.showText) {
+      var ta = document.getElementById("outTa");
+      if (ta) ta.value = makeText(p);
+    }
+  }
+
+  var appEl = document.getElementById("app");
+  appEl.addEventListener("click", function(e){
+    var el = e.target;
+    while (el && el !== appEl && el.tagName !== "BUTTON") el = el.parentNode;
+    if (!el || el.tagName !== "BUTTON") return;
+    var act = el.getAttribute("data-act");
+    var v = el.getAttribute("data-v");
+    var hn = el.getAttribute("data-h");
+    var p = state.players[state.pIdx];
+
+    if (act === "tab") { state.tab = v; if (v === "plan") ensurePlan(p, false); render(); }
+    else if (act === "selP") { state.pIdx = clamp(v, 0, state.players.length - 1); state.customDraft = ""; render(); }
+    else if (act === "addP") { state.players.push(makePlayer("プレイヤー" + (state.players.length + 1))); state.pIdx = state.players.length - 1; saveStore(true); render(); }
+    else if (act === "delP") { if (state.players.length > 1) { state.players.splice(state.pIdx, 1); state.pIdx = 0; saveStore(true); render(); } }
+    else if (act === "filter") { state.ownedOnly = !state.ownedOnly; render(); }
+    else if (act === "addC") {
+      var cn = canonName(state.customDraft);
+      if (!cn) return;
+      if (!p.hmap[cn]) { p.custom.push(cn); p.hmap[cn] = makeH(true,3,3); } else { p.hmap[cn].owned = true; }
+      state.customDraft = ""; p.plan = makeAutoPlan(p); saveStore(true); render();
+    }
+    else if (act === "star") {
+      if (!p.hmap[hn]) p.hmap[hn] = makeH(true,0,0);
+      p.hmap[hn].stars = clamp(v,0,5); p.hmap[hn].owned = true;
+      p.plan = makeAutoPlan(p); saveStore(true); render();
+    }
+    else if (act === "skill") {
+      if (!p.hmap[hn]) p.hmap[hn] = makeH(true,0,0);
+      p.hmap[hn].skill1 = clamp(v,0,5); p.hmap[hn].owned = true;
+      p.plan = makeAutoPlan(p); saveStore(true); render();
+    }
+    else if (act === "replan") { p.plan = makeAutoPlan(p); saveStore(true); render(); setStatus("再編成しました"); }
+    else if (act === "pull") { pullData(); }
+    else if (act === "text") {
+      state.showText = !state.showText; render();
+      if (state.showText) {
+        var ta = document.getElementById("outTa");
+        var txt = makeText(p);
+        if (ta) { ta.value = txt; try { ta.focus(); ta.select(); } catch(err){} }
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt); } catch(err){}
+      }
+    }
+  });
+
+  appEl.addEventListener("change", function(e){
+    var t = e.target;
+    if (!t) return;
+    var p = state.players[state.pIdx];
+    if (t.id === "pName") {
+      p.name = tr(t.value) || "プレイヤー";
+      if (p.plan) p.plan.leader = p.name;
+      saveStore(true); render();
+    } else if (t.classList && t.classList.contains("js-own")) {
+      var hn = t.getAttribute("data-h");
+      if (!p.hmap[hn]) p.hmap[hn] = makeH(false,0,0);
+      p.hmap[hn].owned = !!t.checked;
+      if (t.checked && p.hmap[hn].stars === 0 && p.hmap[hn].skill1 === 0) { p.hmap[hn].stars = 3; p.hmap[hn].skill1 = 3; }
+      p.plan = makeAutoPlan(p); saveStore(true); render();
+    } else if (t.id === "plLeader") {
+      ensurePlan(p, false).leader = tr(t.value);
+      saveStore(true);
+    } else if (t.classList && t.classList.contains("js-jname")) {
+      var idx = parseInt(t.getAttribute("data-idx"), 10);
+      var pl = ensurePlan(p, false);
+      if (pl.joiners[idx]) pl.joiners[idx].name = tr(t.value);
+      saveStore(true);
+    } else if (t.tagName === "SELECT") {
+      var role = t.getAttribute("data-role");
+      var sIdx = parseInt(t.getAttribute("data-idx"), 10);
+      var pl2 = ensurePlan(p, false);
+      if (role === "rally" && !isNaN(sIdx)) { pl2.rally[sIdx] = t.value; saveStore(true); render(); }
+      else if (role === "joiner" && !isNaN(sIdx) && pl2.joiners[sIdx]) { pl2.joiners[sIdx].hero = t.value; saveStore(true); render(); }
+    }
+  });
+
+  appEl.addEventListener("input", function(e){
+    if (e.target && e.target.id === "cDraft") state.customDraft = e.target.value;
+  });
+
+  try {
+    loadStore();
+    render();
+  } catch(err) {
+    appEl.innerHTML = '<div class="box"><div class="warn">表示エラー: ' + esc(err && err.message ? err.message : err) + '</div></div>';
+  }
+})();
+</script>
+</body>
+</html>
