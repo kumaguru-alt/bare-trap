@@ -380,8 +380,7 @@ try {
       }
     }
 
-    // Phase 1: Ensure every registered hero in each rider's pool is placed at least once
-    // (especially when 5 rider heroes are entered, all 5 get assigned to targets)
+    // Phase 1: Place every registered hero in each rider's pool once into a target that does NOT already have that hero
     var maxPoolLen = 0;
     for (var pIdx = 0; pIdx < n; pIdx++) {
       if (pools[pIdx].length > maxPoolLen) maxPoolLen = pools[pIdx].length;
@@ -403,11 +402,12 @@ try {
           var keyT = String(rt);
           if (gs[rm].planMap[keyT] !== undefined) continue;
           if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
+          // Strictly avoid duplicate hero in the same target
+          if ((targetHeroCount[rt][heroName] || 0) > 0) continue;
 
-          var tDup = targetHeroCount[rt][heroName] || 0;
           var tLoad = targetActiveCount[rt];
           var gUse = totalHeroUsage[heroName] || 0;
-          var scoreT = tLoad * 120 + gUse * 60 + tDup * 5000;
+          var scoreT = tLoad * 150 + gUse * 80;
           if (scoreT < bestTargetScore) {
             bestTargetScore = scoreT;
             bestTarget = rt;
@@ -425,7 +425,7 @@ try {
       }
     }
 
-    // Phase 2: Fill remaining unassigned slots evenly using registered heroes without over-duplicating
+    // Phase 2: Fill remaining unassigned slots with non-duplicating heroes where possible
     var remainingSlots = [];
     for (var m2 = 0; m2 < n; m2++) {
       for (var t2 = 0; t2 < n; t2++) {
@@ -468,9 +468,11 @@ try {
         var cand = pList2[ci];
         var tDup2 = targetHeroCount[rt2][cand] || 0;
         var rDup2 = riderHeroCount[rm2][cand] || 0;
-        var gUse2 = totalHeroUsage[cand] || 0;
+        // Never allow same hero twice in the same target
+        if (tDup2 > 0) continue;
 
-        var score2 = ci * 15 + gUse2 * 100 + rDup2 * 600 + tDup2 * 1500;
+        var gUse2 = totalHeroUsage[cand] || 0;
+        var score2 = ci * 15 + gUse2 * 100 + rDup2 * 500;
         if (score2 < bestScore) {
           bestScore = score2;
           bestHero = cand;
