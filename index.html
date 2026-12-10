@@ -386,26 +386,14 @@ try {
       }
     }
 
-    // Interleave slots round-robin across riders so no single rider gets all remaining slots at the end
+    // Build balanced slots across targets and riders so no rider is left behind
     var slots = [];
-    var perRiderTargetLists = makeArray(n, function(){ return []; });
-    for (var m2 = 0; m2 < n; m2++) {
-      var rIdx = (m2 + resetSeed) % n;
-      for (var t2 = 0; t2 < n; t2++) {
-        var tgtIdx = (t2 + m2 + resetSeed) % n;
-        if (rIdx === tgtIdx || locked[rIdx][tgtIdx]) continue;
-        perRiderTargetLists[m2].push({ m: rIdx, t: tgtIdx });
-      }
-    }
-    var maxLen = 0;
-    for (var pl = 0; pl < n; pl++) {
-      if (perRiderTargetLists[pl].length > maxLen) maxLen = perRiderTargetLists[pl].length;
-    }
-    for (var stepIdx = 0; stepIdx < maxLen; stepIdx++) {
-      for (var rStep = 0; rStep < n; rStep++) {
-        if (stepIdx < perRiderTargetLists[rStep].length) {
-          slots.push(perRiderTargetLists[rStep][stepIdx]);
-        }
+    for (var step = 1; step < n; step++) {
+      for (var tIdx = 0; tIdx < n; tIdx++) {
+        var tgt = (tIdx + resetSeed) % n;
+        var rdr = (tgt + step + resetSeed) % n;
+        if (rdr === tgt || locked[rdr][tgt]) continue;
+        slots.push({ m: rdr, t: tgt });
       }
     }
 
@@ -448,11 +436,11 @@ try {
         }
       }
 
-      // Strongly penalize piling up "無し" on any single rider (e.g. 集結主6 getting 4 "無し")
+      // Strongly penalize piling up "無し" on any single rider
       var skewPenalty = 0;
       for (var r = 0; r < n; r++) {
         if (nonePerRider[r] > 1) {
-          skewPenalty += (nonePerRider[r] - 1) * (nonePerRider[r] - 1) * 1200;
+          skewPenalty += (nonePerRider[r] - 1) * (nonePerRider[r] - 1) * 4000;
         }
       }
 
@@ -510,11 +498,10 @@ try {
         }
       }
 
-      if (!placedAny || steps < 220000) {
-        assign[sm][st] = NONE_VAL;
-        backtrack(idx + 1);
-        assign[sm][st] = null;
-      }
+      // Always allow NONE_VAL branch so riders who need "無し" to avoid duplicates or balance out can get it
+      assign[sm][st] = NONE_VAL;
+      backtrack(idx + 1);
+      assign[sm][st] = null;
     }
 
     backtrack(0);
