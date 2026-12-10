@@ -226,31 +226,54 @@ try {
       return a.t - b.t;
     });
 
-    for (var sIdx = 0; sIdx < slots.length; sIdx++) {
-      var sl = slots[sIdx];
+    function solveSlots(idx, curScore, bestState){
+      if (curScore >= bestState.score) return;
+      if (idx === slots.length) {
+        bestState.score = curScore;
+        bestState.picks = [];
+        for (var i = 0; i < slots.length; i++) {
+          bestState.picks.push(slots[i].picked);
+        }
+        return;
+      }
+
+      var sl = slots[idx];
       var rm = sl.m;
       var rt = sl.t;
       var pList = pools[rm];
       if (!pList || pList.length === 0) {
-        gs[rm].planMap[sl.k] = NONE_VAL;
-        continue;
+        sl.picked = NONE_VAL;
+        solveSlots(idx + 1, curScore, bestState);
+        return;
       }
-      var bestH = pList[0];
-      var bestScore = 999999;
+
       for (var ci = 0; ci < pList.length; ci++) {
         var cand = pList[ci];
         var rCnt = usedByRider[rm][cand] || 0;
         var tCnt = usedInTarget[rt][cand] || 0;
-        var score = rCnt * 1000 + tCnt * 100 + ci;
-        if (score < bestScore) {
-          bestScore = score;
-          bestH = cand;
-        }
-      }
+        var addScore = (rCnt > 0 ? 100 : 0) + (tCnt > 0 ? 100 : 0) + ci;
+        sl.picked = cand;
+        usedByRider[rm][cand] = rCnt + 1;
+        usedInTarget[rt][cand] = tCnt + 1;
 
-      gs[rm].planMap[sl.k] = bestH;
-      usedByRider[rm][bestH] = (usedByRider[rm][bestH] || 0) + 1;
-      usedInTarget[rt][bestH] = (usedInTarget[rt][bestH] || 0) + 1;
+        solveSlots(idx + 1, curScore + addScore, bestState);
+
+        usedByRider[rm][cand] = rCnt;
+        usedInTarget[rt][cand] = tCnt;
+      }
+    }
+
+    if (slots.length > 0) {
+      var best = { score: 99999999, picks: [] };
+      solveSlots(0, 0, best);
+      for (var sIdx = 0; sIdx < slots.length; sIdx++) {
+        var sItem = slots[sIdx];
+        var chosen = best.picks[sIdx];
+        if (!chosen) {
+          chosen = (pools[sItem.m] && pools[sItem.m].length > 0) ? pools[sItem.m][0] : NONE_VAL;
+        }
+        gs[sItem.m].planMap[sItem.k] = chosen;
+      }
     }
   }
 
