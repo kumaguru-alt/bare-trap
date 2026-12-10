@@ -378,121 +378,66 @@ try {
             }
           }
         } else {
-          slots.push({ m: m, t: t, k: k, poolLen: pools[m].length });
+          slots.push({ m: m, t: t, k: k });
         }
       }
     }
 
-    // Order slots so constrained riders (smaller pools or later targets) are solved cleanly
-    slots.sort(function(a, b){
-      if (a.poolLen > 0 && b.poolLen === 0) return -1;
-      if (a.poolLen === 0 && b.poolLen > 0) return 1;
-      if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
-      if (a.m !== b.m) return a.m - b.m;
-      return a.t - b.t;
-    });
-
-    // Lower score is better; strongly reward assigning non-duplicating heroes (high negative bonus)
-    // and heavily penalize NONE_VAL when rider still has available pool heroes
-    var ASSIGN_BONUS = -20000;
-    var stepLimit = 800000;
-    var steps = 0;
-
-    function maxRemainingAssign(fromIdx){
-      var rem = 0;
-      for (var i = fromIdx; i < slots.length; i++) {
-        var s = slots[i];
-        if (pools[s.m].length > 0 && riderActiveCount[s.m] < MAX_SLOTS_PER_RIDER && targetActiveCount[s.t] < MAX_SLOTS_PER_TARGET) {
-          rem += 1;
-        }
-      }
-      return rem;
-    }
-
-    function solveSlots(idx, curScore, assignedCount, bestState){
-      steps += 1;
-      if (steps > stepLimit) return;
-
-      // Optimistic lower bound assuming all remaining eligible slots could be assigned
-      var remPossible = maxRemainingAssign(idx);
-      var optimisticScore = curScore + remPossible * ASSIGN_BONUS;
-      if (optimisticScore >= bestState.score) return;
-
-      if (idx === slots.length) {
-        if (assignedCount > bestState.assigned || (assignedCount === bestState.assigned && curScore < bestState.score)) {
-          bestState.score = curScore;
-          bestState.assigned = assignedCount;
-          bestState.picks = [];
-          for (var i = 0; i < slots.length; i++) {
-            bestState.picks.push(slots[i].picked);
+    // Round-robin across riders and targets so every rider gets fair slots
+    var orderedSlots = [];
+    for (var rd = 0; rd < n; rd++) {
+      for (var mIdx = 0; mIdx < n; mIdx++) {
+        var tIdx = (mIdx + 1 + rd) % n;
+        if (tIdx === mIdx) continue;
+        for (var s0 = 0; s0 < slots.length; s0++) {
+          if (slots[s0].m === mIdx && slots[s0].t === tIdx) {
+            orderedSlots.push(slots[s0]);
           }
         }
-        return;
       }
+    }
 
-      var sl = slots[idx];
+    for (var i = 0; i < orderedSlots.length; i++) {
+      var sl = orderedSlots[i];
       var rm = sl.m;
       var rt = sl.t;
       var pList = pools[rm];
-      var candidates = [];
 
-      if (pList && pList.length > 0 && riderActiveCount[rm] < MAX_SLOTS_PER_RIDER && targetActiveCount[rt] < MAX_SLOTS_PER_TARGET) {
-        for (var oi = 0; oi < pList.length; oi++) {
-          var hCand = pList[oi];
-          if (!(riderHeroCount[rm][hCand] > 0) && !(targetHeroCount[rt][hCand] > 0)) {
-            var gUse = totalHeroUsage[hCand] || 0;
-            var hCost = ASSIGN_BONUS + gUse * 250 + riderActiveCount[rm] * 80 + oi * 15;
-            candidates.push({ val: hCand, cost: hCost, isAssign: true });
-          }
+      if (!pList || pList.length === 0 || riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER || targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) {
+        gs[rm].planMap[sl.k] = NONE_VAL;
+        continue;
+      }
+
+      // Score all registered heroes so we strongly fill slots with heroes instead of NONE_VAL
+      // Priority:
+      // 1) Not already used in target (rt)
+      // 2) Not already used in rider (rm)
+      // 3) Lower global usage & lower rider usage so heroes spread evenly
+      var bestHero = null;
+      var bestScore = 999999999;
+
+      for (var ci = 0; ci < pList.length; ci++) {
+        var cand = pList[ci];
+        var tDup = targetHeroCount[rt][cand] || 0;
+        var rDup = riderHeroCount[rm][cand] || 0;
+        var gUse = totalHeroUsage[cand] || 0;
+
+        var score = ci * 10 + gUse * 80 + rDup * 400 + tDup * 1200;
+        if (score < bestScore) {
+          bestScore = score;
+          bestHero = cand;
         }
       }
 
-      var nonePenalty = (pList && pList.length > 0 && riderActiveCount[rm] === 0) ? 1200 : (pList && pList.length > 0 ? 400 : 0);
-      candidates.push({ val: NONE_VAL, cost: nonePenalty, isAssign: false });
-
-      candidates.sort(function(a, b){ return a.cost - b.cost; });
-
-      for (var ci = 0; ci < candidates.length; ci++) {
-        var entry = candidates[ci];
-        var cand = entry.val;
-        sl.picked = cand;
-        if (entry.isAssign) {
-          riderActiveCount[rm] += 1;
-          targetActiveCount[rt] += 1;
-          riderHeroCount[rm][cand] = (riderHeroCount[rm][cand] || 0) + 1;
-          targetHeroCount[rt][cand] = (targetHeroCount[rt][cand] || 0) + 1;
-          totalHeroUsage[cand] = (totalHeroUsage[cand] || 0) + 1;
-          solveSlots(idx + 1, curScore + entry.cost, assignedCount + 1, bestState);
-          riderActiveCount[rm] -= 1;
-          targetActiveCount[rt] -= 1;
-          riderHeroCount[rm][cand] -= 1;
-          targetHeroCount[rt][cand] -= 1;
-          totalHeroUsage[cand] -= 1;
-        } else {
-          solveSlots(idx + 1, curScore + entry.cost, assignedCount, bestState);
-        }
-      }
-    }
-
-    if (slots.length > 0) {
-      var best = { score: 999999999, assigned: -1, picks: [] };
-      solveSlots(0, 0, 0, best);
-      for (var sIdx = 0; sIdx < slots.length; sIdx++) {
-        var sItem = slots[sIdx];
-        var chosen = best.picks[sIdx];
-        if (!chosen) {
-          chosen = NONE_VAL;
-        }
-        if (chosen !== NONE_VAL && (riderActiveCount[sItem.m] >= MAX_SLOTS_PER_RIDER || targetActiveCount[sItem.t] >= MAX_SLOTS_PER_TARGET || riderHeroCount[sItem.m][chosen] > 0 || targetHeroCount[sItem.t][chosen] > 0)) {
-          chosen = NONE_VAL;
-        }
-        gs[sItem.m].planMap[sItem.k] = chosen;
-        if (chosen && chosen !== NONE_VAL) {
-          riderActiveCount[sItem.m] += 1;
-          targetActiveCount[sItem.t] += 1;
-          riderHeroCount[sItem.m][chosen] = (riderHeroCount[sItem.m][chosen] || 0) + 1;
-          targetHeroCount[sItem.t][chosen] = (targetHeroCount[sItem.t][chosen] || 0) + 1;
-        }
+      if (bestHero) {
+        gs[rm].planMap[sl.k] = bestHero;
+        riderActiveCount[rm] += 1;
+        targetActiveCount[rt] += 1;
+        riderHeroCount[rm][bestHero] = (riderHeroCount[rm][bestHero] || 0) + 1;
+        targetHeroCount[rt][bestHero] = (targetHeroCount[rt][bestHero] || 0) + 1;
+        totalHeroUsage[bestHero] = (totalHeroUsage[bestHero] || 0) + 1;
+      } else {
+        gs[rm].planMap[sl.k] = NONE_VAL;
       }
     }
   }
