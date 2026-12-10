@@ -3,36 +3,42 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>熊罠英雄 入力表</title>
+<title>&#x718A;&#x7F60;&#x82F1;&#x96C4; &#x5165;&#x529B;&#x8868;</title>
 <style>
 body{margin:0;background:#eceff4;color:#1d2633;font-family:sans-serif;padding:16px}
-.wrap{max-width:760px;margin:0 auto;display:grid;gap:12px}
-.box{background:#fff;border-radius:12px;padding:14px;display:grid;gap:8px}
-.head{background:#263241;color:#fff;padding:10px 12px;border-radius:8px;font-weight:700}
-input{width:100%;padding:8px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;box-sizing:border-box}
-button{padding:8px 14px;border:1px solid #cbd2df;border-radius:8px;background:#fff;font-weight:700;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;display:grid;gap:14px}
+.row-tabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid #cbd2df;background:#fff;font-weight:700}
+button.on{background:#263241;color:#fff;border-color:#263241}
+.box{background:#fff;border-radius:12px;padding:14px;display:grid;gap:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.head{background:#263241;color:#fff;margin:-14px -14px 4px;padding:12px 14px;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center}
+.head input{flex:1;background:transparent;border:0;border-bottom:1px dashed #aaa;color:#fff;font-size:16px;font-weight:700;padding:4px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(max-width:520px){.grid3{grid-template-columns:1fr}}
+input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;box-sizing:border-box}
+.lbl{font-size:12px;font-weight:700;color:#5c6678}
+.card-item{border:1px solid #e2e7f0;border-radius:10px;padding:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card-item.dup{border-color:#e08a82;background:#fff5f4}
+.card-item.none-item{border-color:#e5d8b8;background:#fffdf7}
+select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inherit;font-weight:700;background:#fff;color:#1d2633}
+.warn-txt{font-size:12px;color:#b4433a;font-weight:700}
+.none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
+.msg{font-size:12px;color:#5c6678}
+.copy-area{width:100%;min-height:140px;padding:10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fbfcfe;box-sizing:border-box}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h2 style="margin:0">熊罠英雄 入力表</h2>
-  <div class="box">
-    <div class="head">熊罠1 - 集結主1</div>
-    <input type="text" placeholder="集結主の名前">
-    <input type="text" placeholder="集結英雄1">
-    <input type="text" placeholder="集結英雄2">
-    <input type="text" placeholder="集結英雄3">
-    <input type="text" placeholder="乗り英雄1">
-    <input type="text" placeholder="乗り英雄2">
-    <input type="text" placeholder="乗り英雄3">
-  </div>
-  <div id="jsCheck" class="box">JS確認中...</div>
+<div class="wrap" id="root">
+  <h2 style="margin:0">&#x718A;&#x7F60;&#x82F1;&#x96C4; &#x5165;&#x529B;&#x8868;</h2>
+  <div class="box" id="bootBox">JS &#x8D77;&#x52D5;&#x78BA;&#x8A8D;&#x4E2D;...</div>
 </div>
 <script>
-try {
-  var el = document.getElementById("jsCheck");
-  if (el) el.innerHTML = "JS動作OK";
-} catch (e) {}
+(function(){
+  var boot = document.getElementById("bootBox");
+  if (boot) {
+    boot.innerHTML = "JS OK!";
+  }
+})();
 </script>
 </body>
 </html>
