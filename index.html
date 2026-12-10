@@ -17,18 +17,25 @@ button.on{background:#263241;color:#fff;border-color:#263241}
 @media(max-width:520px){.grid3{grid-template-columns:1fr}}
 input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;box-sizing:border-box}
 .lbl{font-size:12px;font-weight:700;color:#5c6678}
+.card-item{border:1px solid #e2e7f0;border-radius:10px;padding:10px;background:#fafbfd;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card-item.dup{border-color:#e08a82;background:#fff5f4}
+.card-item.none-item{border-color:#e5d8b8;background:#fffdf7}
+select.sel{padding:6px 10px;border:1px solid #b9c3d4;border-radius:8px;font:inherit;font-weight:700;background:#fff;color:#1d2633}
+.warn-txt{font-size:12px;color:#b4433a;font-weight:700}
+.none-txt{font-size:12px;color:#8a6d2b;font-weight:700}
 </style>
 </head>
 <body>
 <div class="wrap" id="root"></div>
 <script>
 (function(){
+  var NONE_VAL = "__NONE__";
   var root = document.getElementById("root");
   var view = "edit";
   var cur = 0;
 
   function makeGroup(){
-    return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""] };
+    return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""], manualPlan: {} };
   }
   function makeSheet(idx){
     return { name: "\u718A\u7F60" + (idx + 1), groups: [makeGroup()] };
@@ -46,6 +53,20 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
   function tr(v){
     return String(v == null ? "" : v).trim();
   }
+  function hasOwn(obj, key){
+    return Boolean(obj && Object.prototype.hasOwnProperty.call(obj, key));
+  }
+  function indexOfVal(arr, val){
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] === val) return i;
+    }
+    return -1;
+  }
+  function makeArray(len, fn){
+    var arr = [];
+    for (var i = 0; i < len; i++) arr.push(fn(i));
+    return arr;
+  }
   function joinNonEmpty(arr, sep){
     var out = [];
     for (var i = 0; i < arr.length; i++) {
@@ -53,6 +74,135 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
       if (v) out.push(v);
     }
     return out.join(sep);
+  }
+
+  function calc(sh){
+    var gs = sh.groups;
+    var n = gs.length;
+    var names = [];
+    var pools = [];
+    for (var gi = 0; gi < n; gi++) {
+      var g = gs[gi];
+      names.push(tr(g.leader) || ("\u96C6\u7D50\u4E3B" + (gi + 1)));
+      var seen = {};
+      var pool = [];
+      for (var ri = 0; ri < g.riders.length; ri++) {
+        var x = tr(g.riders[ri]);
+        if (x && !seen[x]) {
+          seen[x] = true;
+          pool.push(x);
+        }
+      }
+      pools.push(pool);
+    }
+
+    var usedInTarget = makeArray(n, function(){ return {}; });
+    var usedByRider = makeArray(n, function(){ return {}; });
+    var assignMap = {};
+    var slots = [];
+
+    for (var m = 0; m < n; m++) {
+      for (var t = 0; t < n; t++) {
+        if (t === m) continue;
+        var key = m + "_" + t;
+        var mp = gs[m] && gs[m].manualPlan;
+        if (hasOwn(mp, String(t))) {
+          var mv = mp[String(t)];
+          assignMap[key] = mv;
+          if (mv && mv !== NONE_VAL) {
+            usedInTarget[t][mv] = true;
+            usedByRider[m][mv] = true;
+          }
+        } else {
+          slots.push({ m: m, t: t, key: key, poolLen: pools[m].length });
+        }
+      }
+    }
+
+    slots.sort(function(a, b){
+      if (a.poolLen === 0 && b.poolLen > 0) return 1;
+      if (a.poolLen > 0 && b.poolLen === 0) return -1;
+      if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
+      if (a.m !== b.m) return a.m - b.m;
+      return a.t - b.t;
+    });
+
+    for (var sIdx = 0; sIdx < slots.length; sIdx++) {
+      var sl = slots[sIdx];
+      var rm = sl.m;
+      var rt = sl.t;
+      var pList = pools[rm];
+      if (!pList || pList.length === 0) {
+        assignMap[sl.key] = NONE_VAL;
+        continue;
+      }
+      var pick = "";
+      for (var i1 = 0; i1 < pList.length; i1++) {
+        var h1 = pList[i1];
+        if (!usedByRider[rm][h1] && !usedInTarget[rt][h1]) { pick = h1; break; }
+      }
+      if (!pick) {
+        for (var i2 = 0; i2 < pList.length; i2++) {
+          var h2 = pList[i2];
+          if (!usedInTarget[rt][h2]) { pick = h2; break; }
+        }
+      }
+      if (!pick) {
+        for (var i3 = 0; i3 < pList.length; i3++) {
+          var h3 = pList[i3];
+          if (!usedByRider[rm][h3]) { pick = h3; break; }
+        }
+      }
+      if (!pick) pick = pList[0];
+
+      assignMap[sl.key] = pick;
+      usedByRider[rm][pick] = true;
+      usedInTarget[rt][pick] = true;
+    }
+
+    var riderHeroCount = makeArray(n, function(){ return {}; });
+    var targetHeroCount = makeArray(n, function(){ return {}; });
+    for (var m2 = 0; m2 < n; m2++) {
+      for (var t2 = 0; t2 < n; t2++) {
+        if (m2 === t2) continue;
+        var h = assignMap[m2 + "_" + t2];
+        if (h && h !== NONE_VAL) {
+          riderHeroCount[m2][h] = (riderHeroCount[m2][h] || 0) + 1;
+          targetHeroCount[t2][h] = (targetHeroCount[t2][h] || 0) + 1;
+        }
+      }
+    }
+
+    var byT = makeArray(n, function(){ return []; });
+    var byR = makeArray(n, function(){ return []; });
+    for (var m3 = 0; m3 < n; m3++) {
+      for (var t3 = 0; t3 < n; t3++) {
+        if (m3 === t3) continue;
+        var heroVal = assignMap[m3 + "_" + t3] || NONE_VAL;
+        var isNone = (heroVal === NONE_VAL || !tr(heroVal));
+        var cleanVal = isNone ? NONE_VAL : heroVal;
+        var displayHero = isNone ? "\u7121\u3057" : cleanVal;
+        var isDup = Boolean(!isNone && (riderHeroCount[m3][cleanVal] > 1 || targetHeroCount[t3][cleanVal] > 1));
+        byT[t3].push({ m: m3, t: t3, who: names[m3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
+        byR[m3].push({ m: m3, t: t3, who: names[t3], hero: displayHero, rawHero: cleanVal, isNone: isNone, dup: isDup, pool: pools[m3] });
+      }
+    }
+    return { names: names, byT: byT, byR: byR };
+  }
+
+  function renderSelect(m, t, rawHero, pool){
+    var noneSel = (rawHero === NONE_VAL) ? " selected" : "";
+    var opts = ['<option value="' + NONE_VAL + '"' + noneSel + '>\u7121\u3057</option>'];
+    var list = pool.slice(0);
+    if (rawHero && rawHero !== NONE_VAL && indexOfVal(list, rawHero) === -1) {
+      list.unshift(rawHero);
+    }
+    for (var i = 0; i < list.length; i++) {
+      var h = list[i];
+      var sel = (h === rawHero) ? " selected" : "";
+      opts.push('<option value="' + esc(h) + '"' + sel + '>' + esc(h) + '</option>');
+    }
+    return '<select class="sel" onchange="window.__setManual(' + m + ',' + t + ',this.value)">' + opts.join("") + '</select>';
   }
 
   function draw(){
@@ -110,7 +260,47 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
         }
       }
     } else {
-      h += '<div class="box"><b>\u7DE8\u6210\u30BF\u30D6\uFF08\u6B21\u306E\u30B9\u30C6\u30C3\u30D7\u3067\u81EA\u52D5\u7DE8\u6210\u3092\u8FFD\u52A0\u3057\u307E\u3059\uFF09</b></div>';
+      var p = calc(sh);
+      h += '<div class="row-tabs">';
+      for (var k = 0; k < db.length; k++) {
+        h += '<button type="button" class="' + (k === cur ? "on" : "") + '" onclick="window.__setSheet(' + k + ')">' + esc(db[k].name) + '</button>';
+      }
+      h += '<button type="button" onclick="window.__resetAuto()">\u21BB \u81EA\u52D5\u7DE8\u6210\u3057\u76F4\u3059</button>';
+      h += '</div>';
+
+      h += '<h3 style="margin:0">' + esc(sh.name) + ' \u2460 \u4E57\u308A\u5148\u3054\u3068\u306E\u4E57\u308A\u624B</h3>';
+      for (var ti = 0; ti < p.names.length; ti++) {
+        h += '<div class="box"><b>\u4E57\u308A\u5148\uFF1A' + esc(p.names[ti]) + '</b>';
+        var itemsT = p.byT[ti];
+        if (!itemsT.length) h += '<div class="card-item">\u4ED6\u306E\u96C6\u7D50\u4E3B\u304C\u3044\u307E\u305B\u3093</div>';
+        for (var idxT = 0; idxT < itemsT.length; idxT++) {
+          var xt = itemsT[idxT];
+          var clsT = xt.dup ? " dup" : (xt.isNone ? " none-item" : "");
+          var badgeT = xt.dup ? ' <span class="warn-txt">\u203B\u3053\u306E\u718A\u7F60\u5185\u3067\u88AB\u308A\u3042\u308A</span>' : (xt.isNone ? ' <span class="none-txt">\u203B\u5019\u88DC\u306A\u3057</span>' : "");
+          h += '<div class="card-item' + clsT + '">';
+          h += '<div>\u4E57\u308A\u624B\uFF1A<b>' + esc(xt.who) + '</b>' + badgeT + '</div>';
+          h += renderSelect(xt.m, xt.t, xt.rawHero, xt.pool);
+          h += '</div>';
+        }
+        h += '</div>';
+      }
+
+      h += '<h3 style="margin:6px 0 0">' + esc(sh.name) + ' \u2461 \u96C6\u7D50\u4E3B\u3054\u3068\u306E\u4E57\u308A\u5148\u3068\u82F1\u96C4</h3>';
+      for (var ri2 = 0; ri2 < p.names.length; ri2++) {
+        h += '<div class="box"><b>\u4E57\u308A\u624B\uFF1A' + esc(p.names[ri2]) + '</b>';
+        var itemsR = p.byR[ri2];
+        if (!itemsR.length) h += '<div class="card-item">\u4E57\u308A\u5148\u304C\u3042\u308A\u307E\u305B\u3093</div>';
+        for (var idxR = 0; idxR < itemsR.length; idxR++) {
+          var xr = itemsR[idxR];
+          var clsR = xr.dup ? " dup" : (xr.isNone ? " none-item" : "");
+          var badgeR = xr.dup ? ' <span class="warn-txt">\u203B\u3053\u306E\u718A\u7F60\u5185\u3067\u88AB\u308A\u3042\u308A</span>' : (xr.isNone ? ' <span class="none-txt">\u203B\u5019\u88DC\u306A\u3057</span>' : "");
+          h += '<div class="card-item' + clsR + '">';
+          h += '<div>\u4E57\u308A\u5148\uFF1A<b>' + esc(xr.who) + '</b>' + badgeR + '</div>';
+          h += renderSelect(xr.m, xr.t, xr.rawHero, xr.pool);
+          h += '</div>';
+        }
+        h += '</div>';
+      }
     }
 
     root.innerHTML = h;
@@ -126,6 +316,19 @@ input.in{width:100%;padding:8px 10px;border:1px solid #cfd6e2;border-radius:8px;
   window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; };
   window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; };
   window.__rider = function(gi, ri, v){ db[cur].groups[gi].riders[ri] = v; };
+  window.__setManual = function(m, t, val){
+    if (!db[cur] || !db[cur].groups[m]) return;
+    if (!db[cur].groups[m].manualPlan) db[cur].groups[m].manualPlan = {};
+    db[cur].groups[m].manualPlan[String(t)] = val;
+    draw();
+  };
+  window.__resetAuto = function(){
+    if (!db[cur]) return;
+    for (var i = 0; i < db[cur].groups.length; i++) {
+      db[cur].groups[i].manualPlan = {};
+    }
+    draw();
+  };
 
   draw();
 })();
