@@ -381,44 +381,41 @@ try {
       }
     }
 
-    // Fill each target (集結乗り4枠) with registered heroes in staggered order
-    var maxPool = 0;
-    for (var pi = 0; pi < n; pi++) {
-      if (pools[pi].length > maxPool) maxPool = pools[pi].length;
-    }
+    // Fill each target (集結乗り4枠) completely with registered heroes
+    for (var rt = 0; rt < n; rt++) {
+      if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
 
-    for (var hSlot = 0; hSlot < maxPool; hSlot++) {
-      for (var rt = 0; rt < n; rt++) {
-        if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
+      for (var step = 1; step < n && targetActiveCount[rt] < MAX_SLOTS_PER_TARGET; step++) {
+        var rm = (rt + step) % n;
+        if (rm === rt) continue;
+        var key = String(rt);
+        if (gs[rm].planMap[key] !== undefined) continue;
+        if (riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER) continue;
 
-        for (var step = 1; step < n; step++) {
-          var rm = (rt + hSlot + step) % n;
-          if (rm === rt) continue;
-          var key = String(rt);
-          if (gs[rm].planMap[key] !== undefined) continue;
-          if (riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER) continue;
+        var pList = pools[rm];
+        if (!pList || pList.length === 0) continue;
 
-          var pList = pools[rm];
-          if (!pList || pList.length === 0) continue;
+        var bestHero = null;
+        var bestScore = 999999999;
 
-          var pickedHero = null;
-          for (var ci = 0; ci < pList.length; ci++) {
-            var cand = pList[(ci + hSlot + rt) % pList.length];
-            if (!(riderHeroCount[rm][cand] > 0) && !(targetHeroCount[rt][cand] > 0)) {
-              pickedHero = cand;
-              break;
+        for (var ci = 0; ci < pList.length; ci++) {
+          var cand = pList[ci];
+          if (!(riderHeroCount[rm][cand] > 0) && !(targetHeroCount[rt][cand] > 0)) {
+            var sc = (totalHeroUsage[cand] || 0) * 100 + ci * 15 + step * 5;
+            if (sc < bestScore) {
+              bestScore = sc;
+              bestHero = cand;
             }
           }
+        }
 
-          if (pickedHero) {
-            gs[rm].planMap[key] = pickedHero;
-            riderActiveCount[rm] += 1;
-            targetActiveCount[rt] += 1;
-            riderHeroCount[rm][pickedHero] = (riderHeroCount[rm][pickedHero] || 0) + 1;
-            targetHeroCount[rt][pickedHero] = (targetHeroCount[rt][pickedHero] || 0) + 1;
-            totalHeroUsage[pickedHero] = (totalHeroUsage[pickedHero] || 0) + 1;
-            break;
-          }
+        if (bestHero) {
+          gs[rm].planMap[key] = bestHero;
+          riderActiveCount[rm] += 1;
+          targetActiveCount[rt] += 1;
+          riderHeroCount[rm][bestHero] = (riderHeroCount[rm][bestHero] || 0) + 1;
+          targetHeroCount[rt][bestHero] = (targetHeroCount[rt][bestHero] || 0) + 1;
+          totalHeroUsage[bestHero] = (totalHeroUsage[bestHero] || 0) + 1;
         }
       }
     }
