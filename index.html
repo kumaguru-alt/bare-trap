@@ -56,6 +56,7 @@ try {
   var statusMsg = "";
   var syncTimer = null;
   var isPulling = false;
+  var resetSeed = 0;
 
   var T_KUMA = "\u718A\u7F60";
   var T_LEADER = "\u96C6\u7D50\u4E3B";
@@ -389,45 +390,79 @@ try {
     // Build list of unlocked slots ordered by target (集結乗り4枠を優先して埋める)
     var slots = [];
     for (var rt = 0; rt < n; rt++) {
+      var targetIdx = (rt + resetSeed) % n;
       var addedForTarget = 0;
-      for (var step = 1; step < n && (targetActiveCount[rt] + addedForTarget) < MAX_SLOTS_PER_TARGET; step++) {
-        var rm = (rt + step) % n;
-        if (rm === rt) continue;
-        if (locked[rm][rt]) continue;
-        slots.push({ m: rm, t: rt });
+      for (var step = 1; step < n && (targetActiveCount[targetIdx] + addedForTarget) < MAX_SLOTS_PER_TARGET; step++) {
+        var rm = (targetIdx + step + resetSeed) % n;
+        if (rm === targetIdx) continue;
+        if (locked[rm][targetIdx]) continue;
+        slots.push({ m: rm, t: targetIdx });
         addedForTarget += 1;
       }
     }
 
     // Add remaining unlocked slots
     for (var m2 = 0; m2 < n; m2++) {
+      var riderIdx = (m2 + resetSeed) % n;
       for (var t2 = 0; t2 < n; t2++) {
-        if (m2 === t2 || locked[m2][t2]) continue;
+        if (riderIdx === t2 || locked[riderIdx][t2]) continue;
         var already = false;
         for (var si = 0; si < slots.length; si++) {
-          if (slots[si].m === m2 && slots[si].t === t2) {
+          if (slots[si].m === riderIdx && slots[si].t === t2) {
             already = true;
             break;
           }
         }
-        if (!already) slots.push({ m: m2, t: t2 });
+        if (!already) slots.push({ m: riderIdx, t: t2 });
       }
     }
 
     var bestAssign = makeArray(n, function(){ return makeArray(n, function(){ return null; }); });
-    var bestFilled = -1;
-    var stepLimit = 120000;
+    var bestScore = -999999999;
+    var stepLimit = 200000;
     var steps = 0;
-    var maxPossibleFilled = slots.length;
 
-    function countFilled(){
-      var cnt = 0;
+    function scoreCurrent(){
+      var filled = 0;
+      var dupPenalty = 0;
+      var nonePerRider = makeArray(n, function(){ return 0; });
+
+      var rMap = makeArray(n, function(){ return {}; });
+      var tMap = makeArray(n, function(){ return {}; });
+
       for (var i = 0; i < n; i++) {
         for (var j = 0; j < n; j++) {
-          if (i !== j && assign[i][j] && assign[i][j] !== NONE_VAL) cnt += 1;
+          if (i === j) continue;
+          var v = assign[i][j];
+          if (v && v !== NONE_VAL) {
+            filled += 1;
+            rMap[i][v] = (rMap[i][v] || 0) + 1;
+            tMap[j][v] = (tMap[j][v] || 0) + 1;
+          } else {
+            nonePerRider[i] += 1;
+          }
         }
       }
-      return cnt;
+
+      for (var a = 0; a < n; a++) {
+        for (var hk in rMap[a]) {
+          if (Object.prototype.hasOwnProperty.call(rMap[a], hk) && rMap[a][hk] > 1) {
+            dupPenalty += (rMap[a][hk] - 1) * 50000;
+          }
+        }
+        for (var tk in tMap[a]) {
+          if (Object.prototype.hasOwnProperty.call(tMap[a], tk) && tMap[a][tk] > 1) {
+            dupPenalty += (tMap[a][tk] - 1) * 50000;
+          }
+        }
+      }
+
+      var maxNone = 0;
+      for (var r = 0; r < n; r++) {
+        if (nonePerRider[r] > maxNone) maxNone = nonePerRider[r];
+      }
+
+      return filled * 10000 - dupPenalty - maxNone * 250;
     }
 
     function snapshot(){
@@ -439,17 +474,17 @@ try {
     }
 
     function backtrack(idx){
-      if (steps >= stepLimit || bestFilled === maxPossibleFilled) return;
+      if (steps >= stepLimit) return;
       steps += 1;
 
-      var curFilled = countFilled();
-      if (curFilled > bestFilled) {
-        bestFilled = curFilled;
-        snapshot();
-        if (bestFilled === maxPossibleFilled) return;
+      if (idx >= slots.length) {
+        var sc = scoreCurrent();
+        if (sc > bestScore) {
+          bestScore = sc;
+          snapshot();
+        }
+        return;
       }
-      if (idx >= slots.length) return;
-      if (curFilled + (slots.length - idx) <= bestFilled) return;
 
       var sm = slots[idx].m;
       var st = slots[idx].t;
@@ -457,7 +492,7 @@ try {
       var placedAny = false;
 
       if (targetActiveCount[st] < MAX_SLOTS_PER_TARGET && riderActiveCount[sm] < MAX_SLOTS_PER_RIDER && pList && pList.length > 0) {
-        var startIdx = (idx + st) % pList.length;
+        var startIdx = (idx + st + resetSeed) % pList.length;
         for (var c = 0; c < pList.length; c++) {
           var cand = pList[(startIdx + c) % pList.length];
           if (!(riderHeroCount[sm][cand] > 0) && !(targetHeroCount[st][cand] > 0)) {
@@ -476,7 +511,7 @@ try {
             targetActiveCount[st] -= 1;
             assign[sm][st] = null;
 
-            if (bestFilled === maxPossibleFilled || steps >= stepLimit) return;
+            if (steps >= stepLimit) return;
           }
         }
       }
@@ -711,4 +746,105 @@ try {
         h += '</div>';
       }
 
-      h += '<h3 style="margin:6px 0 0">' + esc(
+      h += '<h3 style="margin:6px 0 0">' + esc(sh.name) + ' - ' + T_RIDER + '</h3>';
+      for (var ri2 = 0; ri2 < p.names.length; ri2++) {
+        h += '<div class="box"><b>' + T_RIDER + ': ' + esc(p.names[ri2]) + '</b>';
+        var itemsR = p.byR[ri2];
+        if (!itemsR.length) h += '<div class="card-item">-</div>';
+        for (var idxR = 0; idxR < itemsR.length; idxR++) {
+          var xr = itemsR[idxR];
+          var clsR = xr.dup ? " dup" : (xr.isNone ? " none-item" : "");
+          var badgeR = xr.dup ? ' <span class="warn-txt">(' + T_DUP + ')</span>' : "";
+          h += '<div class="card-item' + clsR + '">';
+          h += '<div>' + T_TARGET + ': <b>' + esc(xr.who) + '</b>' + badgeR + '</div>';
+          h += renderSelect(xr.m, xr.t, xr.rawHero, xr.pool);
+          h += '</div>';
+        }
+        h += '</div>';
+      }
+    }
+
+    root.innerHTML = h;
+  }
+
+  window.__setView = function(v){ view = v; statusMsg = ""; draw(); };
+  window.__setSheet = function(i){ cur = i; draw(); };
+  window.__addSheet = function(){ db.push(makeSheet(db.length)); cur = db.length - 1; save(true, true); };
+  window.__delSheet = function(){ if (db.length > 1) { db.splice(cur, 1); cur = 0; save(true, true); } };
+  window.__addGroup = function(){
+    var gNew = makeGroup();
+    db[cur].groups.push(gNew);
+    for (var gi = 0; gi < db[cur].groups.length; gi++) {
+      db[cur].groups[gi].planMap = {};
+    }
+    save(true, true);
+  };
+  window.__delGroup = function(gi){
+    if (db[cur].groups.length > 1) {
+      db[cur].groups.splice(gi, 1);
+      for (var j = 0; j < db[cur].groups.length; j++) {
+        db[cur].groups[j].planMap = {};
+      }
+      save(true, true);
+    }
+  };
+  window.__renameSheet = function(v){ db[cur].name = v; save(true, true); };
+  window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
+  window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
+  window.__rider = function(gi, ri, v){
+    db[cur].groups[gi].riders[ri] = v;
+    for (var j = 0; j < db[cur].groups.length; j++) {
+      db[cur].groups[j].planMap = {};
+    }
+    save(true, false);
+  };
+  window.__setManual = function(m, t, val){
+    if (!db[cur] || !db[cur].groups[m]) return;
+    ensurePlan(db[cur], false);
+    db[cur].groups[m].planMap[String(t)] = val;
+    save(true, true);
+  };
+  window.__resetAuto = function(){
+    if (!db[cur]) return;
+    resetSeed = (resetSeed + 1) % 100;
+    ensurePlan(db[cur], true);
+    save(true, true);
+  };
+  window.__toggleGuide = function(){
+    showGuide = !showGuide;
+    draw();
+  };
+  window.__textBtn = function(){
+    var txt = makeText();
+    showTextBox = !showTextBox;
+    statusMsg = "";
+    draw();
+    if (showTextBox) {
+      var box = document.getElementById("plainTextBox");
+      if (box) {
+        try { box.focus(); box.select(); } catch(e){}
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function(){
+            setStatus("OK");
+          }, function(){
+            setStatus("Copy");
+          });
+        }
+      } catch(e){}
+    }
+  };
+  window.__pull = function(){ pull(false); };
+
+  draw();
+  if (!hasRealUserData(db)) {
+    pull(true);
+  }
+} catch(err) {
+  var b = document.getElementById("bootBox") || document.getElementById("root");
+  if (b) b.innerHTML = "ERR: " + (err && err.message ? err.message : String(err));
+}
+</script>
+</body>
+</html>
