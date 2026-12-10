@@ -70,14 +70,16 @@ window.onerror = function(msg, url, line){
 
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var KEY = "kuma_6squad_hero_v9";
+  var KEY = "kuma_6squad_hero_v10";
 
+  // 乗りの第1英雄専用（集結主の英雄には入れない）
   var RIDE_ONLY = {
     "ジェシー": true,
     "ジャセル": true,
     "ソユン": true
   };
 
+  // 日本版『ホワイトアウト・サバイバル』英雄一覧（名前・兵種・役割タグ・基礎評価）
   var HEROES = [
     ["ジェシー","槍兵","乗り専用・与ダメUP",98],
     ["ジャセル","弓兵","乗り専用・与ダメUP",98],
@@ -96,19 +98,26 @@ window.onerror = function(msg, url, line){
     ["レネ","槍兵","集結主力・攻撃UP",80],
     ["リオン","弓兵","乗り候補・確率ダメ",78],
     ["ナタリア","盾兵","集結主力・攻撃UP",77],
-    ["リン","弓兵","集結主力",73],
     ["グレッグ","弓兵","集結主力",70],
     ["ローガン","盾兵","集結主力",68],
     ["フリント","盾兵","集結主力",66],
     ["フィリー","槍兵","集結/乗り・攻撃UP",65],
     ["アロンゾ","弓兵","集結主力・攻撃UP",64],
-    ["モリー","槍兵","集結主力",56],
     ["ジンマン","弓兵","集結主力",52],
     ["セルゲイ","盾兵","防衛向け",42],
     ["パトリック","槍兵","防衛向け",40],
     ["バシティ","弓兵","防衛向け",38],
     ["ジーナ","弓兵","野獣向け",34]
   ];
+
+  // 重複・英語表記を日本版へ統合するマップ
+  var NAME_ALIAS = {
+    "ヘクター": "ヘクトー",
+    "アフモス": "アクモス",
+    "モリー": "ミア",
+    "リン": "リンセツ",
+    "ブラッドリー": "ブレッドリー"
+  };
 
   var state = {
     tab: "input",
@@ -140,6 +149,10 @@ window.onerror = function(msg, url, line){
     }
     return -1;
   }
+  function canonName(name){
+    var n = tr(name);
+    return NAME_ALIAS[n] || n;
+  }
   function makeH(owned, stars, skill1){
     return { owned: !!owned, stars: clamp(stars,0,5), skill1: clamp(skill1,0,5) };
   }
@@ -153,7 +166,7 @@ window.onerror = function(msg, url, line){
     if (!raw || typeof raw !== "object") return p;
     if (raw.custom && typeof raw.custom.length === "number") {
       for (var c = 0; c < raw.custom.length; c++) {
-        var cn = tr(raw.custom[c]);
+        var cn = canonName(raw.custom[c]);
         if (cn && !p.hmap[cn] && idxInArr(p.custom, cn) < 0) {
           p.custom.push(cn);
           p.hmap[cn] = makeH(false,0,0);
@@ -165,21 +178,38 @@ window.onerror = function(msg, url, line){
       for (var k in src) {
         if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
         var st = src[k];
-        var ck = tr(k);
+        var ck = canonName(k);
         if (!ck) continue;
         if (!p.hmap[ck]) {
           p.hmap[ck] = makeH(false,0,0);
           if (idxInArr(p.custom, ck) < 0) p.custom.push(ck);
         }
-        if (st && typeof st === "object") p.hmap[ck] = makeH(st.owned, st.stars, st.skill1);
+        if (st && typeof st === "object") {
+          var prev = p.hmap[ck];
+          p.hmap[ck] = makeH(
+            prev.owned || !!st.owned,
+            prev.stars > st.stars ? prev.stars : st.stars,
+            prev.skill1 > st.skill1 ? prev.skill1 : st.skill1
+          );
+        }
       }
     }
-    if (raw.plan && typeof raw.plan === "object") p.plan = raw.plan;
+    if (raw.plan && typeof raw.plan === "object") {
+      p.plan = raw.plan;
+      if (p.plan.rally && typeof p.plan.rally.length === "number") {
+        for (var r = 0; r < p.plan.rally.length; r++) p.plan.rally[r] = canonName(p.plan.rally[r]);
+      }
+      if (p.plan.joiners && typeof p.plan.joiners.length === "number") {
+        for (var j = 0; j < p.plan.joiners.length; j++) {
+          if (p.plan.joiners[j]) p.plan.joiners[j].hero = canonName(p.plan.joiners[j].hero);
+        }
+      }
+    }
     return p;
   }
 
   function loadStore(){
-    var keys = [KEY, "kuma_6squad_hero_v8", "kuma_6squad_hero_v7", "kuma_6squad_hero_v6", "kuma_6squad_hero_v5", "kuma_6squad_hero_v4", "kuma_6squad_hero_db_v3"];
+    var keys = [KEY, "kuma_6squad_hero_v9", "kuma_6squad_hero_v8", "kuma_6squad_hero_v7", "kuma_6squad_hero_v6", "kuma_6squad_hero_v5", "kuma_6squad_hero_v4", "kuma_6squad_hero_db_v3"];
     for (var ki = 0; ki < keys.length; ki++) {
       try {
         if (typeof localStorage === "undefined") break;
@@ -508,7 +538,7 @@ window.onerror = function(msg, url, line){
     }
     else if (act === "filter") { state.ownedOnly = !state.ownedOnly; render(); }
     else if (act === "addC") {
-      var cn = tr(state.customDraft);
+      var cn = canonName(state.customDraft);
       if (!cn) return;
       if (!p.hmap[cn]) { p.custom.push(cn); p.hmap[cn] = makeH(true,3,3); } else { p.hmap[cn].owned = true; }
       state.customDraft = ""; p.plan = makeAutoPlan(p); saveStore(true); render();
