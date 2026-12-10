@@ -222,12 +222,17 @@ try {
       if (a.poolLen === 0 && b.poolLen > 0) return 1;
       if (a.poolLen > 0 && b.poolLen === 0) return -1;
       if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
-      if (a.m !== b.m) return a.m - b.m;
-      return a.t - b.t;
+      if (a.t !== b.t) return a.t - b.t;
+      return a.m - b.m;
     });
 
+    var stepLimit = 40000;
+    var steps = 0;
+
     function solveSlots(idx, curScore, bestState){
-      if (curScore >= bestState.score) return;
+      steps += 1;
+      if (steps > stepLimit) return;
+      if (curScore > bestState.score) return;
       if (idx === slots.length) {
         bestState.score = curScore;
         bestState.picks = [];
@@ -247,11 +252,21 @@ try {
         return;
       }
 
-      for (var ci = 0; ci < pList.length; ci++) {
-        var cand = pList[ci];
+      var ordered = [];
+      for (var oi = 0; oi < pList.length; oi++) {
+        var cItem = pList[oi];
+        var rNow = usedByRider[rm][cItem] || 0;
+        var tNow = usedInTarget[rt][cItem] || 0;
+        ordered.push({ cand: cItem, ci: oi, prio: (rNow > 0 ? 100 : 0) + (tNow > 0 ? 100 : 0) + oi });
+      }
+      ordered.sort(function(a, b){ return a.prio - b.prio; });
+
+      for (var ci = 0; ci < ordered.length; ci++) {
+        var entry = ordered[ci];
+        var cand = entry.cand;
         var rCnt = usedByRider[rm][cand] || 0;
         var tCnt = usedInTarget[rt][cand] || 0;
-        var addScore = (rCnt > 0 ? 100 : 0) + (tCnt > 0 ? 100 : 0) + ci;
+        var addScore = (rCnt > 0 ? 1000 : 0) + (tCnt > 0 ? 1000 : 0) + entry.ci;
         sl.picked = cand;
         usedByRider[rm][cand] = rCnt + 1;
         usedInTarget[rt][cand] = tCnt + 1;
@@ -264,15 +279,31 @@ try {
     }
 
     if (slots.length > 0) {
-      var best = { score: 99999999, picks: [] };
+      var best = { score: 999999999, picks: [] };
       solveSlots(0, 0, best);
       for (var sIdx = 0; sIdx < slots.length; sIdx++) {
         var sItem = slots[sIdx];
         var chosen = best.picks[sIdx];
         if (!chosen) {
-          chosen = (pools[sItem.m] && pools[sItem.m].length > 0) ? pools[sItem.m][0] : NONE_VAL;
+          var fallback = pools[sItem.m] && pools[sItem.m][0] ? pools[sItem.m][0] : NONE_VAL;
+          var bestFb = fallback;
+          var bestFbCost = 999999;
+          var pl = pools[sItem.m] || [];
+          for (var fi = 0; fi < pl.length; fi++) {
+            var fc = pl[fi];
+            var cost = ((usedByRider[sItem.m][fc] || 0) > 0 ? 1000 : 0) + ((usedInTarget[sItem.t][fc] || 0) > 0 ? 1000 : 0) + fi;
+            if (cost < bestFbCost) {
+              bestFbCost = cost;
+              bestFb = fc;
+            }
+          }
+          chosen = bestFb;
         }
         gs[sItem.m].planMap[sItem.k] = chosen;
+        if (chosen && chosen !== NONE_VAL) {
+          usedByRider[sItem.m][chosen] = (usedByRider[sItem.m][chosen] || 0) + 1;
+          usedInTarget[sItem.t][chosen] = (usedByRider[sItem.m][chosen], (usedInTarget[sItem.t][chosen] || 0) + 1);
+        }
       }
     }
   }
