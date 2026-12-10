@@ -54,7 +54,7 @@ try {
   var T_DUP = "\u88AB\u308A";
 
   function makeGroup(){
-    return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""], manualPlan: {} };
+    return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""], planMap: {} };
   }
   function makeSheet(idx){
     return { name: T_KUMA + (idx + 1), groups: [makeGroup()] };
@@ -177,14 +177,15 @@ try {
     }
   }
 
-  function calc(sh){
+  function ensurePlan(sh, forceReset){
     var gs = sh.groups;
     var n = gs.length;
-    var names = [];
     var pools = [];
     for (var gi = 0; gi < n; gi++) {
       var g = gs[gi];
-      names.push(tr(g.leader) || (T_LEADER + (gi + 1)));
+      if (!g.planMap || typeof g.planMap !== "object" || forceReset) {
+        g.planMap = {};
+      }
       var seen = {};
       var pool = [];
       for (var ri = 0; ri < g.riders.length; ri++) {
@@ -199,23 +200,20 @@ try {
 
     var usedInTarget = makeArray(n, function(){ return {}; });
     var usedByRider = makeArray(n, function(){ return {}; });
-    var assignMap = {};
     var slots = [];
 
     for (var m = 0; m < n; m++) {
       for (var t = 0; t < n; t++) {
         if (t === m) continue;
-        var key = m + "_" + t;
-        var mp = gs[m] && gs[m].manualPlan;
-        if (mp && mp[String(t)] !== undefined) {
-          var mv = mp[String(t)];
-          assignMap[key] = mv;
-          if (mv && mv !== NONE_VAL) {
-            usedInTarget[t][mv] = true;
-            usedByRider[m][mv] = true;
+        var k = String(t);
+        var curVal = gs[m].planMap[k];
+        if (curVal !== undefined) {
+          if (curVal && curVal !== NONE_VAL) {
+            usedInTarget[t][curVal] = true;
+            usedByRider[m][curVal] = true;
           }
         } else {
-          slots.push({ m: m, t: t, key: key, poolLen: pools[m].length });
+          slots.push({ m: m, t: t, k: k, poolLen: pools[m].length });
         }
       }
     }
@@ -234,7 +232,7 @@ try {
       var rt = sl.t;
       var pList = pools[rm];
       if (!pList || pList.length === 0) {
-        assignMap[sl.key] = NONE_VAL;
+        gs[rm].planMap[sl.k] = NONE_VAL;
         continue;
       }
       var pick = "";
@@ -256,9 +254,31 @@ try {
       }
       if (!pick) pick = pList[0];
 
-      assignMap[sl.key] = pick;
+      gs[rm].planMap[sl.k] = pick;
       usedByRider[rm][pick] = true;
       usedInTarget[rt][pick] = true;
+    }
+  }
+
+  function calc(sh){
+    ensurePlan(sh, false);
+    var gs = sh.groups;
+    var n = gs.length;
+    var names = [];
+    var pools = [];
+    for (var gi = 0; gi < n; gi++) {
+      var g = gs[gi];
+      names.push(tr(g.leader) || (T_LEADER + (gi + 1)));
+      var seen = {};
+      var pool = [];
+      for (var ri = 0; ri < g.riders.length; ri++) {
+        var x = tr(g.riders[ri]);
+        if (x && !seen[x]) {
+          seen[x] = true;
+          pool.push(x);
+        }
+      }
+      pools.push(pool);
     }
 
     var riderHeroCount = makeArray(n, function(){ return {}; });
@@ -266,7 +286,7 @@ try {
     for (var m2 = 0; m2 < n; m2++) {
       for (var t2 = 0; t2 < n; t2++) {
         if (m2 === t2) continue;
-        var h = assignMap[m2 + "_" + t2];
+        var h = gs[m2].planMap[String(t2)];
         if (h && h !== NONE_VAL) {
           riderHeroCount[m2][h] = (riderHeroCount[m2][h] || 0) + 1;
           targetHeroCount[t2][h] = (targetHeroCount[t2][h] || 0) + 1;
@@ -279,7 +299,7 @@ try {
     for (var m3 = 0; m3 < n; m3++) {
       for (var t3 = 0; t3 < n; t3++) {
         if (m3 === t3) continue;
-        var heroVal = assignMap[m3 + "_" + t3] || NONE_VAL;
+        var heroVal = gs[m3].planMap[String(t3)] || NONE_VAL;
         var isNone = (heroVal === NONE_VAL || !tr(heroVal));
         var cleanVal = isNone ? NONE_VAL : heroVal;
         var displayHero = isNone ? T_NONE : cleanVal;
@@ -439,18 +459,20 @@ try {
   window.__renameSheet = function(v){ db[cur].name = v; save(true, true); };
   window.__leader = function(gi, v){ db[cur].groups[gi].leader = v; save(true, false); };
   window.__hero = function(gi, hi, v){ db[cur].groups[gi].heroes[hi] = v; save(true, false); };
-  window.__rider = function(gi, ri, v){ db[cur].groups[gi].riders[ri] = v; save(true, false); };
+  window.__rider = function(gi, ri, v){
+    db[cur].groups[gi].riders[ri] = v;
+    db[cur].groups[gi].planMap = {};
+    save(true, false);
+  };
   window.__setManual = function(m, t, val){
     if (!db[cur] || !db[cur].groups[m]) return;
-    if (!db[cur].groups[m].manualPlan) db[cur].groups[m].manualPlan = {};
-    db[cur].groups[m].manualPlan[String(t)] = val;
+    ensurePlan(db[cur], false);
+    db[cur].groups[m].planMap[String(t)] = val;
     save(true, true);
   };
   window.__resetAuto = function(){
     if (!db[cur]) return;
-    for (var i = 0; i < db[cur].groups.length; i++) {
-      db[cur].groups[i].manualPlan = {};
-    }
+    ensurePlan(db[cur], true);
     save(true, true);
   };
   window.__textBtn = function(){
