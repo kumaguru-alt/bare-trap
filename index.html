@@ -222,8 +222,8 @@ try {
       if (a.poolLen === 0 && b.poolLen > 0) return 1;
       if (a.poolLen > 0 && b.poolLen === 0) return -1;
       if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
-      if (a.t !== b.t) return a.t - b.t;
-      return a.m - b.m;
+      if (a.m !== b.m) return a.m - b.m;
+      return a.t - b.t;
     });
 
     for (var sIdx = 0; sIdx < slots.length; sIdx++) {
@@ -236,14 +236,14 @@ try {
         continue;
       }
       var bestH = pList[0];
-      var bestCost = 999999;
+      var bestScore = 999999;
       for (var ci = 0; ci < pList.length; ci++) {
         var cand = pList[ci];
-        var riderC = usedByRider[rm][cand] || 0;
-        var targetC = usedInTarget[rt][cand] || 0;
-        var cost = riderC * 100 + targetC * 10 + ci;
-        if (cost < bestCost) {
-          bestCost = cost;
+        var rCnt = usedByRider[rm][cand] || 0;
+        var tCnt = usedInTarget[rt][cand] || 0;
+        var score = rCnt * 1000 + tCnt * 100 + ci;
+        if (score < bestScore) {
+          bestScore = score;
           bestH = cand;
         }
       }
