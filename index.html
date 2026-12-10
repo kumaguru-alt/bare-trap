@@ -381,60 +381,49 @@ try {
       }
     }
 
-    // Order riders with fewer registered heroes first so riders with 5 heroes
-    // have more open slots left and can fill all 5 slots without getting stuck.
-    var riderOrder = [];
-    for (var ro = 0; ro < n; ro++) riderOrder.push(ro);
-    riderOrder.sort(function(a, b){
-      if (pools[a].length !== pools[b].length) return pools[b].length - pools[a].length;
-      return a - b;
-    });
-
-    // Pass 1: Assign each registered hero of each rider in shifted target order
+    // Fill each target (集結乗り4枠) with registered heroes in staggered order
     var maxPool = 0;
     for (var pi = 0; pi < n; pi++) {
       if (pools[pi].length > maxPool) maxPool = pools[pi].length;
     }
 
     for (var hSlot = 0; hSlot < maxPool; hSlot++) {
-      for (var oi = 0; oi < riderOrder.length; oi++) {
-        var rm = riderOrder[oi];
-        var pList = pools[rm];
-        if (!pList || hSlot >= pList.length) continue;
-        var heroName = pList[hSlot];
-        if ((riderHeroCount[rm][heroName] || 0) > 0) continue;
-        if (riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER) continue;
-
-        var bestT = -1;
-        var bestScore = 999999999;
+      for (var rt = 0; rt < n; rt++) {
+        if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
 
         for (var step = 1; step < n; step++) {
-          var rt = (rm + hSlot + step) % n;
-          if (rt === rm) continue;
+          var rm = (rt + hSlot + step) % n;
+          if (rm === rt) continue;
           var key = String(rt);
           if (gs[rm].planMap[key] !== undefined) continue;
-          if (targetActiveCount[rt] >= MAX_SLOTS_PER_TARGET) continue;
-          if ((targetHeroCount[rt][heroName] || 0) > 0) continue;
+          if (riderActiveCount[rm] >= MAX_SLOTS_PER_RIDER) continue;
 
-          var sc = targetActiveCount[rt] * 250 + (totalHeroUsage[heroName] || 0) * 100 + step * 10;
-          if (sc < bestScore) {
-            bestScore = sc;
-            bestT = rt;
+          var pList = pools[rm];
+          if (!pList || pList.length === 0) continue;
+
+          var pickedHero = null;
+          for (var ci = 0; ci < pList.length; ci++) {
+            var cand = pList[(ci + hSlot + rt) % pList.length];
+            if (!(riderHeroCount[rm][cand] > 0) && !(targetHeroCount[rt][cand] > 0)) {
+              pickedHero = cand;
+              break;
+            }
           }
-        }
 
-        if (bestT !== -1) {
-          gs[rm].planMap[String(bestT)] = heroName;
-          riderActiveCount[rm] += 1;
-          targetActiveCount[bestT] += 1;
-          riderHeroCount[rm][heroName] = (riderHeroCount[rm][heroName] || 0) + 1;
-          targetHeroCount[bestT][heroName] = (targetHeroCount[bestT][heroName] || 0) + 1;
-          totalHeroUsage[heroName] = (totalHeroUsage[heroName] || 0) + 1;
+          if (pickedHero) {
+            gs[rm].planMap[key] = pickedHero;
+            riderActiveCount[rm] += 1;
+            targetActiveCount[rt] += 1;
+            riderHeroCount[rm][pickedHero] = (riderHeroCount[rm][pickedHero] || 0) + 1;
+            targetHeroCount[rt][pickedHero] = (targetHeroCount[rt][pickedHero] || 0) + 1;
+            totalHeroUsage[pickedHero] = (totalHeroUsage[pickedHero] || 0) + 1;
+            break;
+          }
         }
       }
     }
 
-    // Pass 2: Fill remaining unassigned slots with any non-conflicting hero from the rider's pool
+    // Fill any remaining unassigned slots
     for (var m2 = 0; m2 < n; m2++) {
       var p2 = pools[m2];
       for (var t2 = 0; t2 < n; t2++) {
@@ -448,15 +437,11 @@ try {
         }
 
         var chosen = null;
-        var chosenScore = 999999999;
-        for (var ci = 0; ci < p2.length; ci++) {
-          var cand = p2[(ci + t2) % p2.length];
-          if (!(riderHeroCount[m2][cand] > 0) && !(targetHeroCount[t2][cand] > 0)) {
-            var cSc = (totalHeroUsage[cand] || 0) * 120 + ci * 15;
-            if (cSc < chosenScore) {
-              chosenScore = cSc;
-              chosen = cand;
-            }
+        for (var c2 = 0; c2 < p2.length; c2++) {
+          var cand2 = p2[(c2 + t2) % p2.length];
+          if (!(riderHeroCount[m2][cand2] > 0) && !(targetHeroCount[t2][cand2] > 0)) {
+            chosen = cand2;
+            break;
           }
         }
 
