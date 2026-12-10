@@ -96,7 +96,6 @@ input.in{
 .hero-card.owned{
   background:#fff;
   border-color:#9dbce0;
-  box-shadow:0 1px 3px rgba(36,87,138,.08);
 }
 .hero-top{
   display:flex;
@@ -168,16 +167,6 @@ input.in{
   border:2px solid var(--navy);
   background:#f8fafd;
 }
-.squad-card.dup{
-  border-color:var(--warn-bd);
-  background:var(--warn-bg);
-}
-.squad-hdr{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:8px;
-}
 .squad-badge{
   font-size:12px;
   font-weight:800;
@@ -227,14 +216,11 @@ select.sel{
 </style>
 </head>
 <body>
-<div class="wrap" id="root">
-  <h1 class="top-title">熊罠 英雄入力＆6編成</h1>
-  <div class="box">読み込み中...</div>
-</div>
+<div class="wrap" id="root"></div>
 <script>
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var LS_KEY = "kuma_6squad_hero_db_v2";
+  var LS_KEY = "kuma_6squad_hero_db_v3";
 
   var HERO_MASTER = [
     { name: "ジェロニモ", type: "歩兵", buff: "与ダメUP", base: 98 },
@@ -378,26 +364,29 @@ select.sel{
   function pushToGas(){
     saveLocal();
     if (!GAS || typeof fetch === "undefined" || isPulling) {
-      setStatus("端末内に保存しました");
+      setStatus("保存完了");
       return;
     }
-    setStatus("共有保存中...");
-    fetch(GAS, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ data: db })
-    }).then(function(){
-      setStatus("共有保存を送信しました");
-    }, function(){
-      setStatus("端末内に保存しました");
-    });
+    try {
+      fetch(GAS, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ data: db })
+      }).then(function(){
+        setStatus("共有送信完了");
+      }, function(){
+        setStatus("端末保存完了");
+      });
+    } catch(e){
+      setStatus("端末保存完了");
+    }
   }
   function save(sync, redraw){
     saveLocal();
     if (redraw) draw();
     if (syncTimer) clearTimeout(syncTimer);
-    if (sync && GAS) syncTimer = setTimeout(pushToGas, 350);
+    if (sync && GAS) syncTimer = setTimeout(pushToGas, 450);
   }
   function extractPlayers(j){
     if (!j) return null;
@@ -428,31 +417,38 @@ select.sel{
         isPulling = false;
         if (!silent) setStatus("タイムアウト");
       }
-    }, 7000);
-    fetch(GAS + "?t=" + Date.now())
-      .then(function(r){ if (!r.ok) throw Error("HTTP"); return r.text(); })
-      .then(function(txt){
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        isPulling = false;
-        var list = extractPlayers(txt);
-        if (list && hasAnyData(list)) {
-          db = list;
-          saveLocal();
-          if (curPlayer >= db.length) curPlayer = 0;
-          draw();
-          setStatus(silent ? "" : "最新データを反映しました");
-        } else if (!silent) {
-          setStatus("共有データなし（現行維持）");
-        }
-      }).catch(function(){
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        isPulling = false;
-        if (!silent) setStatus("取得失敗");
-      });
+    }, 5000);
+    try {
+      fetch(GAS + "?t=" + Date.now())
+        .then(function(r){ if (!r.ok) throw Error("HTTP"); return r.text(); })
+        .then(function(txt){
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          isPulling = false;
+          var list = extractPlayers(txt);
+          if (list && hasAnyData(list)) {
+            db = list;
+            saveLocal();
+            if (curPlayer >= db.length) curPlayer = 0;
+            draw();
+            setStatus(silent ? "" : "反映完了");
+          } else if (!silent) {
+            setStatus("共有データなし");
+          }
+        }, function(){
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          isPulling = false;
+          if (!silent) setStatus("取得失敗");
+        });
+    } catch(e){
+      done = true;
+      clearTimeout(timer);
+      isPulling = false;
+      if (!silent) setStatus("取得失敗");
+    }
   }
 
   function getFullHeroList(player){
@@ -500,7 +496,6 @@ select.sel{
     return owned;
   }
 
-  // 重複を絶対に起こさない自動編成（集結1: 3名、参加1〜5: 1名ずつ＝最大8枠まで重複なし）
   function buildAutoPlan(player){
     var owned = getOwnedHeroes(player);
     var used = {};
@@ -580,13 +575,12 @@ select.sel{
     return lines.join("\n");
   }
 
-  function renderSelect(val, ownedList, usedMap, onChangeCode){
+  function renderSelect(val, ownedList, usedMap, attrName, attrIdx){
     var opts = ['<option value=""' + (!val ? ' selected' : '') + '>未設定</option>'];
     var found = !val;
     for (var i = 0; i < ownedList.length; i++) {
       var h = ownedList[i];
       var isSelected = (h.name === val);
-      // 他枠で既に使われている英雄は重複防止のため選択肢から外す（現在枠で選択中のものは残す）
       if (!isSelected && usedMap[h.name]) continue;
       if (isSelected) found = true;
       var label = h.name + "（★" + h.stars + " / スキル" + h.skill1 + "）";
@@ -595,7 +589,7 @@ select.sel{
     if (!found && val) {
       opts.splice(1, 0, '<option value="' + esc(val) + '" selected>' + esc(val) + '</option>');
     }
-    return '<select class="sel" onchange="' + onChangeCode + '">' + opts.join("") + '</select>';
+    return '<select class="sel" data-role="' + attrName + '" data-idx="' + attrIdx + '">' + opts.join("") + '</select>';
   }
 
   function renderInputTab(player){
@@ -609,20 +603,20 @@ select.sel{
     h += '<div class="box">';
     h += '<div class="head">';
     h += '<b>プレイヤー名</b>';
-    h += '<input value="' + esc(player.name) + '" placeholder="名前を入力" onchange="window.__renamePlayer(this.value)">';
+    h += '<input id="playerNameInput" value="' + esc(player.name) + '" placeholder="名前を入力">';
     if (db.length > 1) {
-      h += '<button type="button" class="danger" onclick="window.__delPlayer()">削除</button>';
+      h += '<button type="button" class="danger" data-action="delPlayer">削除</button>';
     }
     h += '</div>';
 
     h += '<div class="row-tabs" style="justify-content:space-between">';
     h += '<span class="lbl">所持チェック：' + ownedCount + ' / ' + allHeroes.length + '人</span>';
-    h += '<button type="button" class="' + (filterOwnedOnly ? 'on' : '') + '" onclick="window.__toggleFilter()">' + (filterOwnedOnly ? '所持のみ表示中' : '所持のみ絞り込み') + '</button>';
+    h += '<button type="button" class="' + (filterOwnedOnly ? 'on' : '') + '" data-action="toggleFilter">' + (filterOwnedOnly ? '所持のみ表示中' : '所持のみ絞り込み') + '</button>';
     h += '</div>';
 
     h += '<div style="display:flex;gap:6px">';
-    h += '<input class="in" placeholder="一覧にない英雄名を追加" value="' + esc(customNameDraft) + '" oninput="window.__draftCustom(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window.__addCustom()}">';
-    h += '<button type="button" class="sub" style="white-space:nowrap" onclick="window.__addCustom()">+ 追加</button>';
+    h += '<input class="in" id="customHeroInput" placeholder="一覧にない英雄名を追加" value="' + esc(customNameDraft) + '">';
+    h += '<button type="button" class="sub" style="white-space:nowrap" data-action="addCustom">+ 追加</button>';
     h += '</div>';
 
     h += '<div class="hero-list">';
@@ -635,7 +629,7 @@ select.sel{
       h += '<div class="hero-card ' + (st.owned ? 'owned' : '') + '">';
       h += '<div class="hero-top">';
       h += '<label class="hero-chk">';
-      h += '<input type="checkbox" ' + (st.owned ? 'checked' : '') + ' onchange="window.__toggleOwned(\'' + esc(hero.name) + '\',this.checked)">';
+      h += '<input type="checkbox" data-hero="' + esc(hero.name) + '" class="js-owned" ' + (st.owned ? 'checked' : '') + '>';
       h += '<span>' + esc(hero.name) + '</span>';
       h += '</label>';
       h += '<div style="display:flex;gap:4px;align-items:center">';
@@ -644,4 +638,286 @@ select.sel{
       h += '</div>';
       h += '</div>';
 
-      h +=
+      h += '<div class="ctrl-row">';
+      h += '<div class="ctrl-box">';
+      h += '<div class="ctrl-lbl">星数（★' + st.stars + '）</div>';
+      h += '<div class="pill-group">';
+      for (var s = 0; s <= 5; s++) {
+        h += '<button type="button" class="pill ' + (st.stars === s ? 'on-star' : '') + '" data-action="star" data-hero="' + esc(hero.name) + '" data-val="' + s + '">' + s + '</button>';
+      }
+      h += '</div>';
+      h += '</div>';
+
+      h += '<div class="ctrl-box">';
+      h += '<div class="ctrl-lbl">遠征スキル1（Lv.' + st.skill1 + '）</div>';
+      h += '<div class="pill-group">';
+      for (var lv = 0; lv <= 5; lv++) {
+        h += '<button type="button" class="pill ' + (st.skill1 === lv ? 'on-skill' : '') + '" data-action="skill" data-hero="' + esc(hero.name) + '" data-val="' + lv + '">' + lv + '</button>';
+      }
+      h += '</div>';
+      h += '</div>';
+
+      h += '</div>';
+      h += '</div>';
+    }
+    h += '</div>';
+    h += '</div>';
+    return h;
+  }
+
+  function renderPlanTab(player){
+    var ownedList = getOwnedHeroes(player);
+    var plan = ensurePlan(player, false);
+
+    var usedAll = {};
+    for (var r = 0; r < 3; r++) {
+      if (plan.rallyHeroes[r]) usedAll[plan.rallyHeroes[r]] = true;
+    }
+    for (var j = 0; j < 5; j++) {
+      if (plan.joiners[j].hero) usedAll[plan.joiners[j].hero] = true;
+    }
+
+    var h = '';
+    h += '<div class="row-tabs" style="justify-content:space-between">';
+    h += '<span class="subtle">所持 ' + ownedList.length + '人から重複なしで配置</span>';
+    h += '<button type="button" class="sub" data-action="rebuildPlan">自動再編成</button>';
+    h += '</div>';
+
+    if (ownedList.length === 0) {
+      h += '<div class="box"><div class="warn-txt">まだ英雄の所持チェックが入っていません。「1. 英雄入力」タブで所持・星・スキルを入力してください。</div></div>';
+    }
+
+    h += '<div class="squad-card rally">';
+    h += '<div class="squad-hdr">';
+    h += '<span class="squad-badge">集結 1（主力）</span>';
+    h += '<span class="subtle">星数・遠征スキル1優先</span>';
+    h += '</div>';
+
+    h += '<div class="slot-row">';
+    h += '<span class="slot-role">乗り手</span>';
+    h += '<input class="in" id="planLeaderInput" style="max-width:240px;padding:6px 9px" value="' + esc(plan.leaderName) + '" placeholder="乗り手名">';
+    h += '</div>';
+
+    h += '<div class="slot-list">';
+    for (var ri = 0; ri < 3; ri++) {
+      var curH = plan.rallyHeroes[ri];
+      h += '<div class="slot-row">';
+      h += '<span class="slot-role">英雄 ' + (ri + 1) + '</span>';
+      h += renderSelect(curH, ownedList, usedAll, "rally", ri);
+      h += '</div>';
+    }
+    h += '</div>';
+    h += '</div>';
+
+    for (var ji = 0; ji < 5; ji++) {
+      var item = plan.joiners[ji];
+      var jHero = item.hero;
+      h += '<div class="squad-card">';
+      h += '<div class="squad-hdr">';
+      h += '<span class="squad-badge join">参加編成 ' + (ji + 1) + '</span>';
+      h += '<span class="subtle">重複なし候補</span>';
+      h += '</div>';
+
+      h += '<div class="slot-list">';
+      h += '<div class="slot-row">';
+      h += '<span class="slot-role">参加枠 ' + (ji + 1) + '</span>';
+      h += '<input class="in js-joiner-name" data-idx="' + ji + '" style="max-width:240px;padding:6px 9px" value="' + esc(item.memberName) + '" placeholder="参加者' + (ji + 1) + '">';
+      h += '</div>';
+
+      h += '<div class="slot-row">';
+      h += '<span class="slot-role">英雄</span>';
+      h += renderSelect(jHero, ownedList, usedAll, "joiner", ji);
+      h += '</div>';
+      h += '</div>';
+      h += '</div>';
+    }
+
+    return h;
+  }
+
+  function draw(){
+    var el = root();
+    if (!el) return;
+    if (!db.length) db = cloneDef();
+    if (curPlayer >= db.length) curPlayer = 0;
+    var player = db[curPlayer];
+
+    var h = '';
+    h += '<h1 class="top-title">熊罠 英雄入力＆6編成</h1>';
+
+    h += '<div class="row-tabs">';
+    h += '<button type="button" class="' + (view === 'input' ? 'on' : '') + '" data-action="setView" data-val="input">1. 英雄入力</button>';
+    h += '<button type="button" class="' + (view === 'plan' ? 'on' : '') + '" data-action="setView" data-val="plan">2. 熊罠6編成</button>';
+    h += '<button type="button" data-action="toggleText">テキスト化</button>';
+    h += '<button type="button" data-action="pull">最新取得</button>';
+    h += '<span class="msg" id="statusBox">' + esc(statusMsg) + '</span>';
+    h += '</div>';
+
+    h += '<div class="row-tabs">';
+    for (var pi = 0; pi < db.length; pi++) {
+      h += '<button type="button" class="' + (pi === curPlayer ? 'on' : '') + '" data-action="setPlayer" data-val="' + pi + '">' + esc(tr(db[pi].name) || ('プレイヤー' + (pi + 1))) + '</button>';
+    }
+    h += '<button type="button" data-action="addPlayer">+ 人を追加</button>';
+    h += '</div>';
+
+    if (showTextBox) {
+      h += '<div class="box"><div class="lbl">共有用テキスト</div><textarea class="copy-area" id="plainTextBox" readonly></textarea></div>';
+    }
+
+    if (view === "input") {
+      h += renderInputTab(player);
+    } else {
+      h += renderPlanTab(player);
+    }
+
+    el.innerHTML = h;
+    if (showTextBox) {
+      var ta = document.getElementById("plainTextBox");
+      if (ta) ta.value = makeText();
+    }
+  }
+
+  function findBtn(target){
+    while (target && target !== root()) {
+      if (target.tagName === "BUTTON" && target.getAttribute("data-action")) return target;
+      target = target.parentNode;
+    }
+    return null;
+  }
+
+  root().addEventListener("click", function(ev){
+    var btn = findBtn(ev.target);
+    if (!btn) return;
+    var act = btn.getAttribute("data-action");
+    var val = btn.getAttribute("data-val");
+    var hero = btn.getAttribute("data-hero");
+    var p = db[curPlayer];
+
+    if (act === "setView") {
+      view = val;
+      if (val === "plan") ensurePlan(p, false);
+      draw();
+    } else if (act === "setPlayer") {
+      curPlayer = parseInt(val, 10) || 0;
+      customNameDraft = "";
+      draw();
+    } else if (act === "addPlayer") {
+      db.push(makePlayer("プレイヤー" + (db.length + 1)));
+      curPlayer = db.length - 1;
+      save(true, true);
+    } else if (act === "delPlayer") {
+      if (db.length > 1) {
+        db.splice(curPlayer, 1);
+        curPlayer = 0;
+        save(true, true);
+      }
+    } else if (act === "toggleFilter") {
+      filterOwnedOnly = !filterOwnedOnly;
+      draw();
+    } else if (act === "addCustom") {
+      var name = tr(customNameDraft);
+      if (!name) return;
+      if (!p.heroes[name]) {
+        p.customHeroes.push(name);
+        p.heroes[name] = makeHeroState(true, 3, 3);
+      } else {
+        p.heroes[name].owned = true;
+      }
+      customNameDraft = "";
+      p.plan = buildAutoPlan(p);
+      save(true, true);
+    } else if (act === "star") {
+      if (!p.heroes[hero]) p.heroes[hero] = makeHeroState(true, 0, 0);
+      p.heroes[hero].stars = clamp(val, 0, 5);
+      p.heroes[hero].owned = true;
+      p.plan = buildAutoPlan(p);
+      save(true, true);
+    } else if (act === "skill") {
+      if (!p.heroes[hero]) p.heroes[hero] = makeHeroState(true, 0, 0);
+      p.heroes[hero].skill1 = clamp(val, 0, 5);
+      p.heroes[hero].owned = true;
+      p.plan = buildAutoPlan(p);
+      save(true, true);
+    } else if (act === "rebuildPlan") {
+      p.plan = buildAutoPlan(p);
+      setStatus("重複なしで再編成しました");
+      save(true, true);
+    } else if (act === "pull") {
+      pull(false);
+    } else if (act === "toggleText") {
+      showTextBox = !showTextBox;
+      draw();
+      if (showTextBox) {
+        var ta = document.getElementById("plainTextBox");
+        var txt = makeText();
+        if (ta) {
+          ta.value = txt;
+          try { ta.focus(); ta.select(); } catch(e){}
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function(){
+              setStatus("コピーしました");
+            }, function(){
+              setStatus("テキスト欄からコピーできます");
+            });
+          }
+        } catch(e){}
+      }
+    }
+  });
+
+  root().addEventListener("change", function(ev){
+    var t = ev.target;
+    if (!t) return;
+    var p = db[curPlayer];
+
+    if (t.id === "playerNameInput") {
+      p.name = tr(t.value) || "プレイヤー";
+      if (p.plan) p.plan.leaderName = p.name;
+      save(true, true);
+    } else if (t.classList && t.classList.contains("js-owned")) {
+      var hero = t.getAttribute("data-hero");
+      if (!p.heroes[hero]) p.heroes[hero] = makeHeroState(false, 0, 0);
+      p.heroes[hero].owned = Boolean(t.checked);
+      if (t.checked && p.heroes[hero].stars === 0 && p.heroes[hero].skill1 === 0) {
+        p.heroes[hero].stars = 3;
+        p.heroes[hero].skill1 = 3;
+      }
+      p.plan = buildAutoPlan(p);
+      save(true, true);
+    } else if (t.id === "planLeaderInput") {
+      var plan = ensurePlan(p, false);
+      plan.leaderName = tr(t.value);
+      save(true, false);
+    } else if (t.classList && t.classList.contains("js-joiner-name")) {
+      var jIdx = parseInt(t.getAttribute("data-idx"), 10);
+      var plan2 = ensurePlan(p, false);
+      if (plan2.joiners[jIdx]) plan2.joiners[jIdx].memberName = tr(t.value);
+      save(true, false);
+    } else if (t.tagName === "SELECT") {
+      var role = t.getAttribute("data-role");
+      var sIdx = parseInt(t.getAttribute("data-idx"), 10);
+      var plan3 = ensurePlan(p, false);
+      if (role === "rally" && !isNaN(sIdx)) {
+        plan3.rallyHeroes[sIdx] = t.value;
+        save(true, true);
+      } else if (role === "joiner" && !isNaN(sIdx) && plan3.joiners[sIdx]) {
+        plan3.joiners[sIdx].hero = t.value;
+        save(true, true);
+      }
+    }
+  });
+
+  root().addEventListener("input", function(ev){
+    var t = ev.target;
+    if (t && t.id === "customHeroInput") {
+      customNameDraft = t.value;
+    }
+  });
+
+  draw();
+})();
+</script>
+</body>
+</html>
