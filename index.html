@@ -369,7 +369,9 @@ try {
       lines.push(T_RIDER + ":" + p.names[ri]);
       var listR = p.byR[ri];
       for (var k = 0; k < listR.length; k++) {
-        lines.push("  " + T_ARROW + T_TARGET + ":" + listR[k].who + " : " + listR[k].hero + (listR[k].dup ? " (" + T_DUP + ")" : ""));
+        var rowTxt = "  " + T_ARROW + T_TARGET + ":" + listR[k].who + " : " + listR[k].hero;
+        if (listR[k].dup) rowTxt += " (" + T_DUP + ")";
+        lines.push(rowTxt);
       }
     }
     return lines.join("\n");
