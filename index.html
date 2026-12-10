@@ -52,6 +52,7 @@ try {
   var T_TARGET = "\u4E57\u308A\u5148";
   var T_RIDER = "\u4E57\u308A\u624B";
   var T_DUP = "\u88AB\u308A";
+  var T_ARROW = "\u21B3";
 
   function makeGroup(){
     return { leader: "", heroes: ["", "", ""], riders: ["", "", "", "", ""], planMap: {} };
@@ -222,8 +223,8 @@ try {
       if (a.poolLen === 0 && b.poolLen > 0) return 1;
       if (a.poolLen > 0 && b.poolLen === 0) return -1;
       if (a.poolLen !== b.poolLen) return a.poolLen - b.poolLen;
-      if (a.t !== b.t) return a.t - b.t;
-      return a.m - b.m;
+      if (a.m !== b.m) return a.m - b.m;
+      return a.t - b.t;
     });
 
     var stepLimit = 40000;
@@ -302,7 +303,7 @@ try {
         gs[sItem.m].planMap[sItem.k] = chosen;
         if (chosen && chosen !== NONE_VAL) {
           usedByRider[sItem.m][chosen] = (usedByRider[sItem.m][chosen] || 0) + 1;
-          usedInTarget[sItem.t][chosen] = (usedByRider[sItem.m][chosen], (usedInTarget[sItem.t][chosen] || 0) + 1);
+          usedInTarget[sItem.t][chosen] = (usedInTarget[sItem.t][chosen] || 0) + 1;
         }
       }
     }
@@ -365,10 +366,10 @@ try {
     var lines = [];
     lines.push("[" + sh.name + "]");
     for (var ri = 0; ri < p.names.length; ri++) {
-      lines.push(p.names[ri]);
+      lines.push(T_RIDER + ":" + p.names[ri]);
       var listR = p.byR[ri];
       for (var k = 0; k < listR.length; k++) {
-        lines.push("  " + listR[k].who + " : " + listR[k].hero + (listR[k].dup ? " (" + T_DUP + ")" : ""));
+        lines.push("  " + T_ARROW + T_TARGET + ":" + listR[k].who + " : " + listR[k].hero + (listR[k].dup ? " (" + T_DUP + ")" : ""));
       }
     }
     return lines.join("\n");
