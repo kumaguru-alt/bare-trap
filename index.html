@@ -43,28 +43,182 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 </style>
 </head>
 <body>
-<div class="wrap" id="app"></div>
+<div class="wrap" id="app">表示準備中...</div>
 <script>
 (function(){
-  var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var KEY = "kuma_6squad_hero_lite_v1";
-  var TROOPS = ["盾兵","槍兵","弓兵"];
-  var TIDX = {"盾兵":0,"槍兵":1,"弓兵":2};
-  var RIDE = {"ジェシー":1,"ジャセル":1,"ソユン":1};
-  var EXCLUDED_LEADERS = {
-    "ジーナ":1,"ユージーン":1,"クラリス":1,"スミス":1,"チャーリー":1
+  var appEl = document.getElementById("app");
+  function showErr(msg){
+    if (!appEl) return;
+    appEl.innerHTML = '<div class="box"><strong>表示エラー</strong><div class="subtxt">' + String(msg || "") + '</div></div>';
+  }
+  window.onerror = function(m, u, l){
+    showErr((m || "不明なエラー") + (l ? " (" + l + "行目)" : ""));
   };
-  var HEROES = [
-    ["ジェシー","槍兵",98],["ジャセル","弓兵",98],["ソユン","弓兵",96],
-    ["ヘクトー","盾兵",96],["アクモス","盾兵",94],["ジャスミン","槍兵",90],
-    ["フレンダー","槍兵",88],["リンセツ","槍兵",85],["ジェロニモ","盾兵",95],
-    ["レイナ","槍兵",93],["ミア","槍兵",87],["グエン","弓兵",86],
-    ["ブレッドリー","弓兵",83],["ノラ","槍兵",82],["レネ","槍兵",80],
-    ["リオン","弓兵",78],["ナタリア","盾兵",77],["グレッグ","弓兵",70],
-    ["ローガン","盾兵",68],["フリント","盾兵",66],["フィリー","槍兵",65],
-    ["アロンゾ","弓兵",64],["ジンマン","弓兵",52],["セルゲイ","盾兵",42],
-    ["パトリック","槍兵",40],["バシティ","弓兵",38],["ジーナ","弓兵",34],
-    ["クラリス","弓兵",36],["チャーリー","槍兵",36],["ユージーン","盾兵",35],["スミス","盾兵",35]
-  ];
-  var BASE = {};
-  for (var i = 0; i < HEROES.length; i++) BASE[HEROES[i][0]] = HEROES[i][1];
+
+  try {
+    var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
+    var KEY = "kuma_6squad_hero_lite_v1";
+    var TROOPS = ["盾兵","槍兵","弓兵"];
+    var TIDX = {"盾兵":0,"槍兵":1,"弓兵":2};
+    var RIDE = {"ジェシー":1,"ジャセル":1,"ソユン":1};
+    var EXCLUDED_LEADERS = {
+      "ジーナ":1,"ユージーン":1,"クラリス":1,"スミス":1,"チャーリー":1
+    };
+    var HEROES = [
+      ["ジェシー","槍兵",98],["ジャセル","弓兵",98],["ソユン","弓兵",96],
+      ["ヘクトー","盾兵",96],["アクモス","盾兵",94],["ジャスミン","槍兵",90],
+      ["フレンダー","槍兵",88],["リンセツ","槍兵",85],["ジェロニモ","盾兵",95],
+      ["レイナ","槍兵",93],["ミア","槍兵",87],["グエン","弓兵",86],
+      ["ブレッドリー","弓兵",83],["ノラ","槍兵",82],["レネ","槍兵",80],
+      ["リオン","弓兵",78],["ナタリア","盾兵",77],["グレッグ","弓兵",70],
+      ["ローガン","盾兵",68],["フリント","盾兵",66],["フィリー","槍兵",65],
+      ["アロンゾ","弓兵",64],["ジンマン","弓兵",52],["セルゲイ","盾兵",42],
+      ["パトリック","槍兵",40],["バシティ","弓兵",38],["ジーナ","弓兵",34],
+      ["クラリス","弓兵",36],["チャーリー","槍兵",36],["ユージーン","盾兵",35],["スミス","盾兵",35]
+    ];
+    var BASE = {};
+    for (var i = 0; i < HEROES.length; i++) BASE[HEROES[i][0]] = HEROES[i][1];
+
+    function tr(s){ return s == null ? "" : String(s).replace(/^\s+|\s+$/g,""); }
+    function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+    function normT(t){ return TIDX[t] !== undefined ? t : "盾兵"; }
+    function isExcludedLeader(name){ return !!(name && EXCLUDED_LEADERS[name]); }
+
+    function makePlayer(name){
+      var hmap = {};
+      for (var i = 0; i < HEROES.length; i++) hmap[HEROES[i][0]] = {owned:false,stars:0,skill1:0};
+      return {name:name||"プレイヤー1",hmap:hmap,custom:[],customTypes:{},hidden:[],plan:null};
+    }
+
+    var state = {
+      tab:"input", typeTab:"ALL", pIdx:0, ownedOnly:false, showText:false,
+      status:"", draft:"", draftType:"盾兵",
+      players:[makePlayer("プレイヤー1")]
+    };
+
+    function setStatus(m){
+      state.status = m;
+      var el = document.getElementById("stMsg");
+      if (el) el.textContent = m;
+    }
+
+    function saveLocal(msg){
+      try { localStorage.setItem(KEY, JSON.stringify(state.players)); } catch(e){}
+      if (msg) setStatus(msg);
+    }
+
+    function loadLocal(){
+      try {
+        var raw = localStorage.getItem(KEY);
+        if (!raw) return;
+        var arr = JSON.parse(raw);
+        if (!Array.isArray(arr) || !arr.length) return;
+        state.players = arr.map(function(p){
+          var np = makePlayer((p && p.name) || "プレイヤー1");
+          np.custom = (p && Array.isArray(p.custom)) ? p.custom.slice() : [];
+          np.customTypes = (p && p.customTypes && typeof p.customTypes === "object") ? p.customTypes : {};
+          np.hidden = (p && Array.isArray(p.hidden)) ? p.hidden.slice() : [];
+          if (p && p.hmap && typeof p.hmap === "object") {
+            for (var k in p.hmap) {
+              if (!Object.prototype.hasOwnProperty.call(p.hmap, k)) continue;
+              if (!np.hmap[k]) np.hmap[k] = {owned:false,stars:0,skill1:0};
+              var item = p.hmap[k] || {};
+              np.hmap[k].owned = !!item.owned;
+              np.hmap[k].stars = Number(item.stars)||0;
+              np.hmap[k].skill1 = Number(item.skill1)||0;
+            }
+          }
+          if (p && p.plan && typeof p.plan === "object") np.plan = p.plan;
+          return np;
+        });
+      } catch(e){}
+    }
+
+    function syncGAS(){
+      if (!GAS || typeof fetch !== "function") return;
+      setStatus("共有保存中...");
+      fetch(GAS,{
+        method:"POST",
+        mode:"no-cors",
+        headers:{"Content-Type":"text/plain;charset=utf-8"},
+        body:JSON.stringify({data:state.players})
+      }).then(function(){ setStatus("共有保存完了"); }, function(){ setStatus("端末保存完了"); });
+    }
+
+    function pullGAS(){
+      if (!GAS || typeof fetch !== "function") return;
+      setStatus("取得中...");
+      fetch(GAS + "?t=" + Date.now())
+        .then(function(r){ return r.text(); })
+        .then(function(txt){
+          var j = JSON.parse(txt);
+          var d = j && j.data !== undefined ? (typeof j.data === "string" ? JSON.parse(j.data) : j.data) : j;
+          if (Array.isArray(d) && d.length && d[0] && d[0].hmap) {
+            localStorage.setItem(KEY, JSON.stringify(d));
+            loadLocal();
+            render();
+            setStatus("最新反映完了");
+          } else {
+            setStatus("共有データなし");
+          }
+        })
+        .catch(function(){ setStatus("取得失敗"); });
+    }
+
+    function heroType(p, name){
+      if (BASE[name]) return BASE[name];
+      return normT(p && p.customTypes && p.customTypes[name]);
+    }
+
+    function allHeroes(p){
+      var list = [];
+      for (var i = 0; i < HEROES.length; i++) {
+        var n = HEROES[i][0];
+        if (!p.hidden || p.hidden.indexOf(n) === -1) {
+          list.push({name:n,type:HEROES[i][1],score:HEROES[i][2],isCustom:false});
+        }
+      }
+      if (Array.isArray(p.custom)) {
+        for (var c = 0; c < p.custom.length; c++) {
+          var cn = p.custom[c];
+          if (!BASE[cn] && (!p.hidden || p.hidden.indexOf(cn) === -1)) {
+            list.push({name:cn,type:normT(p.customTypes && p.customTypes[cn]),score:72,isCustom:true});
+          }
+        }
+      }
+      return list;
+    }
+
+    function ownedList(p){
+      var all = allHeroes(p), out = [];
+      for (var i = 0; i < all.length; i++) {
+        var h = all[i], st = p.hmap && p.hmap[h.name];
+        if (st && st.owned) {
+          var ride = !!RIDE[h.name];
+          out.push({
+            name:h.name, type:h.type, stars:st.stars||0, skill1:st.skill1||0, ride:ride,
+            rallySc:(ride ? -200 : 0) + (st.stars||0)*35 + (st.skill1||0)*25 + h.score,
+            leadSc:(ride ? 800 : 0) + (st.skill1||0)*80 + (st.stars||0)*15 + h.score*3,
+            fillSc:(st.stars||0)*28 + (st.skill1||0)*22 + h.score*0.6
+          });
+        }
+      }
+      return out;
+    }
+
+    function pickType(arr, used, tp, excludeLeader){
+      for (var i = 0; i < arr.length; i++) {
+        var nm = arr[i].name;
+        if (excludeLeader && isExcludedLeader(nm)) continue;
+        if (!used[nm] && arr[i].type === tp) {
+          used[nm] = 1;
+          return nm;
+        }
+      }
+      return "";
+    }
+
+    function buildPlan(p){
+      var ow = ownedList(p), used = {};
+      var rSort = ow.slice().sort(function(a,b){ return b.rallySc - a.rallySc; });
+      var lSort = ow.slice().sort(function(a,b){ return
