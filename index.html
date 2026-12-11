@@ -40,13 +40,18 @@ input.in{flex:1;min-width:0;max-width:220px;padding:6px 8px;border:1px solid #cf
 .tg-lbl{font-size:11px;font-weight:800;color:#24578a}
 select.sel{flex:1;min-width:0;max-width:230px;padding:6px 8px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;font-weight:700;background:#fff;color:#1d2633}
 textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:12px;background:#fff;color:#1d2633}
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.52);display:flex;align-items:center;justify-content:center;padding:14px;z-index:999}
+.modal{background:#fff;width:100%;max-width:500px;max-height:82vh;border-radius:14px;display:grid;grid-template-rows:auto 1fr;box-shadow:0 10px 28px rgba(0,0,0,.22);overflow:hidden}
+.mhdr{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-bottom:1px solid #e2e7f0;background:#f8fafc}
+.mbody{padding:13px 14px;overflow-y:auto;white-space:pre-line;font-size:12.5px;line-height:1.65;color:#253041}
 </style>
 </head>
 <body>
-<div class="wrap" id="app"></div>
+<div class="wrap" id="app">読み込み中...</div>
 <script>
 (function(){
-  var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
+  // ご自身の同盟で使うGASウェブアプリURLをここに設定してください
+  var GAS = "";
   var KEY = "kuma_6squad_hero_lite_v2";
   var TROOPS = ["盾兵","槍兵","弓兵"];
   var TIDX = {"盾兵":0,"槍兵":1,"弓兵":2};
@@ -69,6 +74,26 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   var BASE = {};
   for (var i = 0; i < HEROES.length; i++) BASE[HEROES[i][0]] = HEROES[i][1];
 
+  var HELP_TEXT = [
+    "【1. 英雄入力】",
+    "・上の「名前」にゲーム内表示名を入力します。",
+    "・所持英雄にチェックを入れ、★（0〜5）とスキ（0〜5）をタップします。",
+    "・リストにない新英雄は「新規英雄名」＋兵種を選んで「+ 追加」で追加できます。",
+    "",
+    "【2. 熊罠6編成】",
+    "・集結1部隊（盾・槍・弓）＋参加5部隊（各3名）を自動編成します。",
+    "・参加部隊の「先頭枠」を選ぶと、その英雄の兵種に合わせて表示順が連動します。",
+    "・他枠で使用中の英雄を選ぶと、元の枠から自動で外れ重複しません。",
+    "",
+    "【3. テキスト化＆保存】",
+    "・テキスト化：チャット貼付用の編成テキストを表示します。",
+    "・端末保存：入力内容はブラウザ内に自動保存されます。",
+    "・共有保存 / 最新取得：GAS URLを設定している場合、データを送受信できます。",
+    "",
+    "【4. 編成ルール】",
+    "・先頭／集結の除外英雄：ジーナ、ユージーン、クラリス、スミス、チャーリー（通常枠には配置可能）。"
+  ].join("\n");
+
   function tr(s){ return s == null ? "" : String(s).replace(/^\s+|\s+$/g,""); }
   function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
   function normT(t){ return TIDX[t] !== undefined ? t : "盾兵"; }
@@ -81,7 +106,7 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   var state = {
-    tab:"input", typeTab:"ALL", pIdx:0, ownedOnly:false, showText:false,
+    tab:"input", typeTab:"ALL", pIdx:0, ownedOnly:false, showText:false, showHelp:false,
     status:"", draft:"", draftType:"盾兵",
     players:[makePlayer("プレイヤー1")]
   };
@@ -99,6 +124,10 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 
   function loadLocal(){
     try {
+      if (location.search && location.search.indexOf("reset=1") !== -1) {
+        localStorage.removeItem(KEY);
+        return;
+      }
       var raw = localStorage.getItem(KEY);
       if (!raw) return;
       var arr = JSON.parse(raw);
@@ -124,7 +153,10 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   function syncGAS(){
-    if (!GAS || typeof fetch !== "function") return;
+    if (!GAS || typeof fetch !== "function") {
+      setStatus("共有URL未設定（端末保存のみ）");
+      return;
+    }
     setStatus("共有保存中...");
     fetch(GAS,{
       method:"POST",
@@ -135,7 +167,10 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   function pullGAS(){
-    if (!GAS || typeof fetch !== "function") return;
+    if (!GAS || typeof fetch !== "function") {
+      setStatus("共有URL未設定");
+      return;
+    }
     setStatus("取得中...");
     fetch(GAS + "?t=" + Date.now())
       .then(function(r){ return r.text(); })
@@ -331,16 +366,21 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   function optsHtml(cur, ow, used, onlyTp, showTp, excludeLeader){
-    var h = ['<option value=""'+(!cur?' selected':'')+'>未設定</option>'];
+    var h = ['<option value=""'+(!cur?' selected':'')+'>未設定<' + '/option>'];
     for (var i = 0; i < ow.length; i++) {
       var item = ow[i];
       if (excludeLeader && isExcludedLeader(item.name) && item.name !== cur) continue;
       if (onlyTp && item.type !== onlyTp && item.name !== cur) continue;
       var sel = item.name === cur;
       var tag = (showTp ? item.type+"/" : "") + "★" + item.stars + "/スキ" + item.skill1 + (!sel && used[item.name] ? "/使用中" : "");
-      h.push('<option value="'+esc(item.name)+'"'+(sel?' selected':'')+'>'+esc(item.name+"（"+tag+"）")+'</option>');
+      h.push('<option value="'+esc(item.name)+'"'+(sel?' selected':'')+'>'+esc(item.name+"（"+tag+"）")+'<' + '/option>');
     }
     return h.join("");
+  }
+
+  function renderHelpModal(){
+    if (!state.showHelp) return "";
+    return '<div class="modal-bg" id="helpBg"><div class="modal"><div class="mhdr"><span>使い方・仕様書<' + '/span><button type="button" class="mini" id="closeHelpBtn">閉じる<' + '/button><' + '/div><div class="mbody">' + esc(HELP_TEXT) + '<' + '/div><' + '/div><' + '/div>';
   }
 
   function renderInput(p){
@@ -350,25 +390,25 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
     }
 
     var h = '<div class="box">';
-    h += '<div class="row"><span class="lbl">名前</span><input class="in" id="pName" value="'+esc(p.name)+'">';
-    if (state.players.length > 1) h += '<button type="button" class="danger mini" data-act="delP">削除</button>';
-    h += '</div>';
+    h += '<div class="row"><span class="lbl">名前<' + '/span><input class="in" id="pName" value="'+esc(p.name)+'">';
+    if (state.players.length > 1) h += '<button type="button" class="danger mini" data-act="delP">削除<' + '/button>';
+    h += '<' + '/div>';
 
     h += '<div class="row">';
-    h += '<button type="button" class="'+(state.typeTab==='ALL'?'on':'')+'" data-act="ttab" data-v="ALL">すべて</button>';
+    h += '<button type="button" class="'+(state.typeTab==='ALL'?'on':'')+'" data-act="ttab" data-v="ALL">すべて<' + '/button>';
     for (var tt = 0; tt < TROOPS.length; tt++) {
       var tName = TROOPS[tt];
-      h += '<button type="button" class="'+(state.typeTab===tName?'on':'')+'" data-act="ttab" data-v="'+tName+'">'+tName+'</button>';
+      h += '<button type="button" class="'+(state.typeTab===tName?'on':'')+'" data-act="ttab" data-v="'+tName+'">'+tName+'<' + '/button>';
     }
-    h += '<button type="button" class="'+(state.ownedOnly?'on':'')+'" data-act="filter" style="margin-left:auto">'+(state.ownedOnly?'所持のみ':'全員表示')+'</button>';
-    h += '</div>';
+    h += '<button type="button" class="'+(state.ownedOnly?'on':'')+'" data-act="filter" style="margin-left:auto">'+(state.ownedOnly?'所持のみ':'全員表示')+'<' + '/button>';
+    h += '<' + '/div>';
 
-    h += '<div class="row"><span class="lbl">全体 '+all.length+'人（所持 '+cnt+'人）</span></div>';
+    h += '<div class="row"><span class="lbl">全体 '+all.length+'人（所持 '+cnt+'人）<' + '/span><' + '/div>';
 
     h += '<div class="row"><input class="in" style="max-width:none" id="cName" placeholder="新規英雄名" value="'+esc(state.draft)+'">';
     h += '<select class="sel" style="flex:0 0 95px" id="cType">';
-    for (var t = 0; t < TROOPS.length; t++) h += '<option value="'+TROOPS[t]+'"'+(state.draftType===TROOPS[t]?' selected':'')+'>'+TROOPS[t]+'</option>';
-    h += '</select><button type="button" class="sub" data-act="addH">+ 追加</button></div>';
+    for (var t = 0; t < TROOPS.length; t++) h += '<option value="'+TROOPS[t]+'"'+(state.draftType===TROOPS[t]?' selected':'')+'>'+TROOPS[t]+'<' + '/option>';
+    h += '<' + '/select><button type="button" class="sub" data-act="addH">+ 追加<' + '/button><' + '/div>';
 
     var cards = "";
     for (var k = 0; k < all.length; k++) {
@@ -377,26 +417,26 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       if (state.typeTab !== "ALL" && item.type !== state.typeTab) continue;
       visCnt++;
       cards += '<div class="hcard '+(st.owned?'owned':'')+'">';
-      cards += '<div class="htop"><label class="hchk"><input type="checkbox" class="js-own" data-h="'+esc(item.name)+'"'+(st.owned?' checked':'')+'>'+esc(item.name)+'</label>';
+      cards += '<div class="htop"><label class="hchk"><input type="checkbox" class="js-own" data-h="'+esc(item.name)+'"'+(st.owned?' checked':'')+'>'+esc(item.name)+'<' + '/label>';
       cards += '<div class="row">';
       if (item.isCustom) {
         for (var ct = 0; ct < TROOPS.length; ct++) {
-          cards += '<button type="button" class="mini '+(item.type===TROOPS[ct]?'on':'')+'" data-act="tp" data-h="'+esc(item.name)+'" data-v="'+TROOPS[ct]+'">'+TROOPS[ct]+'</button>';
+          cards += '<button type="button" class="mini '+(item.type===TROOPS[ct]?'on':'')+'" data-act="tp" data-h="'+esc(item.name)+'" data-v="'+TROOPS[ct]+'">'+TROOPS[ct]+'<' + '/button>';
         }
       } else {
-        cards += '<span class="tag">'+esc(item.type)+'</span>';
+        cards += '<span class="tag">'+esc(item.type)+'<' + '/span>';
       }
-      cards += '<button type="button" class="danger mini" data-act="rmH" data-h="'+esc(item.name)+'">削除</button></div></div>';
+      cards += '<button type="button" class="danger mini" data-act="rmH" data-h="'+esc(item.name)+'">削除<' + '/button><' + '/div><' + '/div>';
 
-      cards += '<div class="row"><span class="lbl">★'+st.stars+'</span><div class="pills" style="flex:1">';
-      for (var s = 0; s <= 5; s++) cards += '<button type="button" class="pill '+(st.stars===s?'star':'')+'" data-act="st" data-h="'+esc(item.name)+'" data-v="'+s+'">'+s+'</button>';
-      cards += '</div><span class="lbl">スキ'+st.skill1+'</span><div class="pills" style="flex:1">';
-      for (var l = 0; l <= 5; l++) cards += '<button type="button" class="pill '+(st.skill1===l?'skill':'')+'" data-act="sk" data-h="'+esc(item.name)+'" data-v="'+l+'">'+l+'</button>';
-      cards += '</div></div></div>';
+      cards += '<div class="row"><span class="lbl">★'+st.stars+'<' + '/span><div class="pills" style="flex:1">';
+      for (var s = 0; s <= 5; s++) cards += '<button type="button" class="pill '+(st.stars===s?'star':'')+'" data-act="st" data-h="'+esc(item.name)+'" data-v="'+s+'">'+s+'<' + '/button>';
+      cards += '<' + '/div><span class="lbl">スキ'+st.skill1+'<' + '/span><div class="pills" style="flex:1">';
+      for (var l = 0; l <= 5; l++) cards += '<button type="button" class="pill '+(st.skill1===l?'skill':'')+'" data-act="sk" data-h="'+esc(item.name)+'" data-v="'+l+'">'+l+'<' + '/button>';
+      cards += '<' + '/div><' + '/div><' + '/div>';
     }
 
-    if (!visCnt) cards += '<div class="subtxt">該当する英雄がいません。</div>';
-    return h + cards + '</div>';
+    if (!visCnt) cards += '<div class="subtxt">該当する英雄がいません。<' + '/div>';
+    return h + cards + '<' + '/div>';
   }
 
   function renderPlan(p){
@@ -410,32 +450,32 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       for (var s = 0; s < 3; s++) if (pl.joiners[j][s]) used[pl.joiners[j][s]] = 1;
     }
 
-    var h = '<div class="box"><div class="row" style="justify-content:space-between"><span class="lbl">所持 '+ow.length+'人（3人×6部隊）</span><button type="button" class="sub" data-act="replan">自動再編成</button></div></div>';
+    var h = '<div class="box"><div class="row" style="justify-content:space-between"><span class="lbl">所持 '+ow.length+'人（3人×6部隊）<' + '/span><button type="button" class="sub" data-act="replan">自動再編成<' + '/button><' + '/div><' + '/div>';
 
-    h += '<div class="scard rally"><div class="shdr"><span class="badge">集結 1</span><span class="lbl">盾・槍・弓</span></div>';
-    h += '<div class="srow"><span class="srole">集結主</span><input class="in" id="plLead" value="'+esc(pl.leader)+'"></div>';
+    h += '<div class="scard rally"><div class="shdr"><span class="badge">集結 1<' + '/span><span class="lbl">盾・槍・弓<' + '/span><' + '/div>';
+    h += '<div class="srow"><span class="srole">集結主<' + '/span><input class="in" id="plLead" value="'+esc(pl.leader)+'"><' + '/div>';
     h += '<div class="tgroup">';
     for (var m = 0; m < 3; m++) {
       var tp = TROOPS[m];
-      h += '<div class="srow"><span class="srole">'+tp+'</span><select class="sel" data-role="rally" data-slot="'+m+'">'+optsHtml(pl.rally[m],ow,used,tp,false,true)+'</select></div>';
+      h += '<div class="srow"><span class="srole">'+tp+'<' + '/span><select class="sel" data-role="rally" data-slot="'+m+'">'+optsHtml(pl.rally[m],ow,used,tp,false,true)+'<' + '/select><' + '/div>';
     }
-    h += '</div></div>';
+    h += '<' + '/div><' + '/div>';
 
     for (var n = 0; n < 5; n++) {
       var sq = pl.joiners[n], ld = getFirstHero(p, sq, pl.joinLeads[n]);
       pl.joinLeads[n] = ld;
       var ord = orderedTroops(p, sq, ld), firstTp = ord[0];
-      h += '<div class="scard"><div class="shdr"><span class="badge join">参加 '+(n+1)+'</span><span class="lbl">先頭：'+firstTp+'</span></div>';
-      h += '<div class="tgroup"><div class="tg-lbl">'+ord.join(" → ")+'</div>';
+      h += '<div class="scard"><div class="shdr"><span class="badge join">参加 '+(n+1)+'<' + '/span><span class="lbl">先頭：'+firstTp+'<' + '/span><' + '/div>';
+      h += '<div class="tgroup"><div class="tg-lbl">'+ord.join(" → ")+'<' + '/div>';
       for (var o = 0; o < 3; o++) {
         var otp = ord[o], oti = TIDX[otp];
         if (o === 0) {
-          h += '<div class="srow"><span class="srole">'+otp+'(先頭)</span><select class="sel" data-role="first" data-idx="'+n+'" data-slot="'+oti+'">'+optsHtml(ld,ow,used,null,true,true)+'</select></div>';
+          h += '<div class="srow"><span class="srole">'+otp+'(先頭)<' + '/span><select class="sel" data-role="first" data-idx="'+n+'" data-slot="'+oti+'">'+optsHtml(ld,ow,used,null,true,true)+'<' + '/select><' + '/div>';
         } else {
-          h += '<div class="srow"><span class="srole">'+otp+'</span><select class="sel" data-role="join" data-idx="'+n+'" data-slot="'+oti+'">'+optsHtml(sq[oti],ow,used,otp,false,false)+'</select></div>';
+          h += '<div class="srow"><span class="srole">'+otp+'<' + '/span><select class="sel" data-role="join" data-idx="'+n+'" data-slot="'+oti+'">'+optsHtml(sq[oti],ow,used,otp,false,false)+'<' + '/select><' + '/div>';
         }
       }
-      h += '</div></div>';
+      h += '<' + '/div><' + '/div>';
     }
     return h;
   }
@@ -444,31 +484,39 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
     var app = document.getElementById("app");
     if (!app) return;
     var p = state.players[state.pIdx] || state.players[0];
-    var h = '<h1>熊罠 英雄入力＆6編成</h1>';
+    var h = '<div class="row" style="justify-content:space-between"><h1>熊罠 英雄入力＆6編成<' + '/h1>';
+    h += '<button type="button" class="sub mini" id="openHelpBtn">使い方・仕様<' + '/button><' + '/div>';
+
     h += '<div class="row">';
-    h += '<button type="button" class="'+(state.tab==='input'?'on':'')+'" data-act="tab" data-v="input">1. 英雄入力</button>';
-    h += '<button type="button" class="'+(state.tab==='plan'?'on':'')+'" data-act="tab" data-v="plan">2. 熊罠6編成</button>';
-    h += '<button type="button" data-act="txt">テキスト化</button>';
-    h += '<button type="button" data-act="pull">最新取得</button>';
-    h += '<button type="button" class="sub" data-act="sync">共有保存</button>';
-    h += '<span class="subtxt" id="stMsg">'+esc(state.status)+'</span></div>';
+    h += '<button type="button" class="'+(state.tab==='input'?'on':'')+'" data-act="tab" data-v="input">1. 英雄入力<' + '/button>';
+    h += '<button type="button" class="'+(state.tab==='plan'?'on':'')+'" data-act="tab" data-v="plan">2. 熊罠6編成<' + '/button>';
+    h += '<button type="button" data-act="txt">テキスト化<' + '/button>';
+    h += '<button type="button" data-act="pull">最新取得<' + '/button>';
+    h += '<button type="button" class="sub" data-act="sync">共有保存<' + '/button>';
+    h += '<span class="subtxt" id="stMsg">'+esc(state.status)+'<' + '/span><' + '/div>';
 
     h += '<div class="row">';
     for (var i = 0; i < state.players.length; i++) {
-      h += '<button type="button" class="'+(i===state.pIdx?'on':'')+'" data-act="selP" data-v="'+i+'">'+esc(state.players[i].name)+'</button>';
+      h += '<button type="button" class="'+(i===state.pIdx?'on':'')+'" data-act="selP" data-v="'+i+'">'+esc(state.players[i].name)+'<' + '/button>';
     }
-    h += '<button type="button" data-act="addP">+ 人を追加</button></div>';
+    h += '<button type="button" data-act="addP">+ 人を追加<' + '/button><' + '/div>';
 
     if (state.showText) {
-      h += '<div class="box"><textarea class="ta" id="outBox" readonly>'+esc(makeText(p))+'</textarea></div>';
+      h += '<div class="box"><textarea class="ta" id="outBox" readonly>'+esc(makeText(p))+'<' + '/textarea><' + '/div>';
     }
     h += state.tab === "input" ? renderInput(p) : renderPlan(p);
+    h += renderHelpModal();
     app.innerHTML = h;
   }
 
   var appEl = document.getElementById("app");
   appEl.addEventListener("click", function(e){
-    var btn = e.target;
+    var t = e.target;
+    if (!t) return;
+    if (t.id === "openHelpBtn") { state.showHelp = true; render(); return; }
+    if (t.id === "closeHelpBtn" || t.id === "helpBg") { state.showHelp = false; render(); return; }
+
+    var btn = t;
     while (btn && btn !== appEl && btn.tagName !== "BUTTON") btn = btn.parentNode;
     if (!btn || btn.tagName !== "BUTTON") return;
     var act = btn.getAttribute("data-act"), v = btn.getAttribute("data-v"), hn = btn.getAttribute("data-h");
