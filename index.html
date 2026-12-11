@@ -412,7 +412,11 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       for (var o = 0; o < 3; o++) {
         var otp = ord[o], oti = TIDX[otp];
         var isFirstSlot = (o === 0);
-        h += '<div class="srow"><span class="srole">'+(isFirstSlot?otp+"(先頭)":otp)+'</span><select class="sel" data-role="join" data-idx="'+n+'" data-slot="'+oti+'">'+optsHtml(sq[oti],ow,used,otp,false,isFirstSlot)+'</select></div>';
+        if (isFirstSlot) {
+          h += '<div class="srow"><span class="srole">'+otp+'(先頭)</span><select class="sel" data-role="first" data-idx="'+n+'" data-slot="'+oti+'">'+optsHtml(ld,ow,used,null,true,true)+'</select></div>';
+        } else {
+          h += '<div class="srow"><span class="srole">'+otp+'</span><select class="sel" data-role="join" data-idx="'+n+'" data-slot="'+oti+'">'+optsHtml(sq[oti],ow,used,otp,false,false)+'</select></div>';
+        }
       }
       h += '</div></div>';
     }
@@ -542,18 +546,34 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
         }
         if (val) clearElsewhere(pl, val, "rally", 0, slot);
         pl.rally[slot] = val;
-      } else if (role === "join") {
-        var curLd = getFirstHero(p, pl.joiners[idx], pl.joinLeads[idx]);
-        var ord = orderedTroops(p, pl.joiners[idx], curLd);
-        var isFirst = TIDX[ord[0]] === slot;
-        if (isFirst && val && isExcludedLeader(val)) {
+      } else if (role === "first") {
+        if (val && isExcludedLeader(val)) {
           setStatus(val + " は第1英雄から除外されています");
           render();
           return;
         }
+        var oldLd = pl.joinLeads[idx] || "";
+        if (oldLd && oldLd !== val) {
+          var oldTi = TIDX[heroType(p, oldLd)];
+          if (oldTi >= 0 && pl.joiners[idx][oldTi] === oldLd) {
+            pl.joiners[idx][oldTi] = "";
+          }
+        }
+        if (val) {
+          clearElsewhere(pl, val, "lead", idx, -1);
+          var newTi = TIDX[heroType(p, val)];
+          if (newTi >= 0) {
+            clearElsewhere(pl, val, "join", idx, newTi);
+            pl.joiners[idx][newTi] = val;
+          }
+        } else if (pl.joiners[idx][slot] === oldLd) {
+          pl.joiners[idx][slot] = "";
+        }
+        pl.joinLeads[idx] = val;
+      } else if (role === "join") {
         if (val) clearElsewhere(pl, val, "join", idx, slot);
         pl.joiners[idx][slot] = val;
-        if (isFirst) pl.joinLeads[idx] = val;
+        if (pl.joinLeads[idx] === val && !val) pl.joinLeads[idx] = "";
       }
       saveLocal("端末保存完了");
       render();
