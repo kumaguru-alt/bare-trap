@@ -54,7 +54,7 @@ window.onerror = function(m, u, l){
   if (el) el.innerHTML = '<div class="box">ERR: ' + String(m) + ' (L:' + String(l) + ')<' + '/div>';
 };
 (function(){
-  var GAS = "";
+  var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
   var KEY = "kuma_6squad_hero_lite_v2";
   var TROOPS = ["盾兵","槍兵","弓兵"];
   var TIDX = {"盾兵":0,"槍兵":1,"弓兵":2};
@@ -368,7 +368,7 @@ window.onerror = function(m, u, l){
     h += '<div class="mbody">';
     h += '1. 英雄入力：名前を入力し、所持チェックと★・スキ（0〜5）を設定します。新規英雄は名前＋兵種＋追加で登録できます。<br><br>';
     h += '2. 熊罠6編成：集結1＋参加5（各3名）を自動編成します。先頭枠を変えると並び順が連動し、重複は自動で外れます。<br><br>';
-    h += '3. テキスト化＆保存：「テキスト化」で編成文を表示します。端末保存され、GAS URL設定時は共有保存・最新取得も使えます。<br><br>';
+    h += '3. テキスト化＆保存：「テキスト化」で編成文を表示します。端末保存され、共有保存・最新取得も使えます。<br><br>';
     h += '4. 除外英雄：ジーナ、ユージーン、クラリス、スミス、チャーリーは先頭／集結から除外されます。';
     h += '<' + '/div><' + '/div><' + '/div>';
     return h;
