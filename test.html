@@ -1,5 +1,20 @@
 <!doctype html>
 <html lang="ja">
+<head>
 <meta charset="UTF-8">
-<body>テスト表示OK</body>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テスト</title>
+<style>
+body{margin:0;background:#eceff4;color:#1d2633;font-family:sans-serif;padding:12px}
+</style>
+</head>
+<body>
+<div id="app">読み込み中...</div>
+<script>
+window.onerror = function(m, u, l){
+  document.getElementById("app").innerHTML = "JSエラー: " + m + " (" + l + "行目)";
+};
+document.getElementById("app").textContent = "基本JS表示OK";
+</script>
+</body>
 </html>
