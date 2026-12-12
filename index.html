@@ -60,7 +60,8 @@ window.onerror = function(m, u, l){
   var TIDX = {"盾兵":0,"槍兵":1,"弓兵":2};
   var RIDE = {"ジェシー":1,"ジャセル":1,"ソユン":1};
   var EXCLUDED_LEADERS = {
-    "ジーナ":1,"ユージーン":1,"クラリス":1,"スミス":1,"チャーリー":1
+    "ジーナ":1,"ユージーン":1,"クラリス":1,"スミス":1,"チャーリー":1,
+    "セルゲイ":1,"ルム・ボーガン":1,"リンセツ":1,"ローガン":1
   };
   var HEROES = [
     ["ジェシー","槍兵",98],["ジャセル","弓兵",98],["ソユン","弓兵",96],
@@ -369,7 +370,7 @@ window.onerror = function(m, u, l){
     h += '1. 英雄入力：名前を入力し、所持チェックと★・スキ（0〜5）を設定します。新規英雄は名前＋兵種＋追加で登録できます。<br><br>';
     h += '2. 熊罠6編成：集結1＋参加5（各3名）を自動編成します。先頭枠を変えると並び順が連動し、重複は自動で外れます。<br><br>';
     h += '3. テキスト化＆保存：「テキスト化」で編成文を表示します。端末保存され、共有保存・最新取得も使えます。<br><br>';
-    h += '4. 除外英雄：ジーナ、ユージーン、クラリス、スミス、チャーリーは先頭／集結から除外されます。';
+    h += '4. 除外英雄：ジーナ、ユージーン、クラリス、スミス、チャーリー、セルゲイ、ルム・ボーガン、リンセツ、ローガンは先頭／集結から除外されます。';
     h += '<' + '/div><' + '/div><' + '/div>';
     return h;
   }
@@ -399,4 +400,43 @@ window.onerror = function(m, u, l){
     h += '<div class="row"><input class="in" style="max-width:none" id="cName" placeholder="新規英雄名" value="'+esc(state.draft)+'">';
     h += '<select class="sel" style="flex:0 0 95px" id="cType">';
     for (var t = 0; t < TROOPS.length; t++) h += '<option value="'+TROOPS[t]+'"'+(state.draftType===TROOPS[t]?' selected':'')+'>'+TROOPS[t]+'<' + '/option>';
-    h += '<' + '/select><button type="button" class="sub" data-act="addH">+ 追加<' +
+    h += '<' + '/select><button type="button" class="sub" data-act="addH">+ 追加<' + '/button><' + '/div>';
+
+    var cards = "";
+    for (var k = 0; k < all.length; k++) {
+      var item = all[k], st = (p.hmap && p.hmap[item.name]) || {owned:false,stars:0,skill1:0};
+      if (state.ownedOnly && !st.owned) continue;
+      if (state.typeTab !== "ALL" && item.type !== state.typeTab) continue;
+      visCnt++;
+      cards += '<div class="hcard '+(st.owned?'owned':'')+'">';
+      cards += '<div class="htop"><label class="hchk"><input type="checkbox" class="js-own" data-h="'+esc(item.name)+'"'+(st.owned?' checked':'')+'>'+esc(item.name)+'<' + '/label>';
+      cards += '<div class="row">';
+      if (item.isCustom) {
+        for (var ct = 0; ct < TROOPS.length; ct++) {
+          cards += '<button type="button" class="mini '+(item.type===TROOPS[ct]?'on':'')+'" data-act="tp" data-h="'+esc(item.name)+'" data-v="'+TROOPS[ct]+'">'+TROOPS[ct]+'<' + '/button>';
+        }
+      } else {
+        cards += '<span class="tag">'+esc(item.type)+'<' + '/span>';
+      }
+      cards += '<button type="button" class="danger mini" data-act="rmH" data-h="'+esc(item.name)+'">削除<' + '/button><' + '/div><' + '/div>';
+
+      cards += '<div class="row"><span class="lbl">★'+st.stars+'<' + '/span><div class="pills" style="flex:1">';
+      for (var s = 0; s <= 5; s++) cards += '<button type="button" class="pill '+(st.stars===s?'star':'')+'" data-act="st" data-h="'+esc(item.name)+'" data-v="'+s+'">'+s+'<' + '/button>';
+      cards += '<' + '/div><span class="lbl">スキ'+st.skill1+'<' + '/span><div class="pills" style="flex:1">';
+      for (var l = 0; l <= 5; l++) cards += '<button type="button" class="pill '+(st.skill1===l?'skill':'')+'" data-act="sk" data-h="'+esc(item.name)+'" data-v="'+l+'">'+l+'<' + '/button>';
+      cards += '<' + '/div><' + '/div><' + '/div>';
+    }
+
+    if (!visCnt) cards += '<div class="subtxt">該当する英雄がいません。<' + '/div>';
+    return h + cards + '<' + '/div>';
+  }
+
+  function renderPlan(p){
+    var pl = ensurePlan(p);
+    var ow = ownedList(p);
+    var used = {};
+    for (var r = 0; r < 3; r++) if (pl.rally[r]) used[pl.rally[r]] = 1;
+    for (var j = 0; j < 5; j++) {
+      var fh0 = getFirstHero(p, pl.joiners[j], pl.joinLeads[j]);
+      if (fh0) used[fh0] = 1;
+      for (var s = 0; s < 3; s++) if
