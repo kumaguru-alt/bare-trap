@@ -44,18 +44,11 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 .modal{background:#fff;width:100%;max-width:500px;max-height:76vh;border-radius:14px;padding:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;box-shadow:0 10px 28px rgba(0,0,0,.22)}
 .mhdr{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid #e2e7f0}
 .mbody{font-size:12.5px;line-height:1.65;color:#253041}
-.errbox{color:#b4433a;font-size:12px;white-space:pre-wrap}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <script>
-window.onerror = function(m, u, l){
-  var el = document.getElementById("app");
-  if (el) {
-    el.innerHTML = '<div class="box"><strong>エラー</strong><div class="errbox">' + String(m) + ' (行:' + String(l) + ')</div></div>';
-  }
-};
 (function(){
   var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
   var KEY = "kuma_6squad_hero_lite_v2";
@@ -111,105 +104,71 @@ window.onerror = function(m, u, l){
   }
 
   function saveLocal(msg){
-    try {
-      if (typeof localStorage !== "undefined") {
-        localStorage.setItem(KEY, JSON.stringify(state.players));
-      }
-    } catch(e){}
+    try { localStorage.setItem(KEY, JSON.stringify(state.players)); } catch(e){}
     if (msg) setStatus(msg);
   }
 
   function loadLocal(){
     try {
-      if (typeof localStorage === "undefined") return;
-      if (window.location && window.location.search && window.location.search.indexOf("reset=1") !== -1) {
-        localStorage.removeItem(KEY);
-        return;
-      }
+      if (location.search.indexOf("reset=1") !== -1) { localStorage.removeItem(KEY); return; }
       var raw = localStorage.getItem(KEY);
       if (!raw) return;
       var arr = JSON.parse(raw);
       if (!Array.isArray(arr) || !arr.length) return;
       state.players = arr.map(function(p, idx){
-        var np = makePlayer((p && p.name) || ("プレイヤー" + (idx + 1)));
-        np.custom = (p && Array.isArray(p.custom)) ? p.custom.slice() : [];
-        np.customTypes = (p && p.customTypes && typeof p.customTypes === "object") ? p.customTypes : {};
-        np.hidden = (p && Array.isArray(p.hidden)) ? p.hidden.slice() : [];
-        if (p && p.hmap && typeof p.hmap === "object") {
+        var np = makePlayer(p.name || ("プレイヤー" + (idx + 1)));
+        np.custom = Array.isArray(p.custom) ? p.custom.slice() : [];
+        np.customTypes = (p.customTypes && typeof p.customTypes === "object") ? p.customTypes : {};
+        np.hidden = Array.isArray(p.hidden) ? p.hidden.slice() : [];
+        if (p.hmap) {
           for (var k in p.hmap) {
             if (!np.hmap[k]) np.hmap[k] = {owned:false,stars:0,skill1:0};
-            var item = p.hmap[k] || {};
-            np.hmap[k].owned = !!item.owned;
-            np.hmap[k].stars = Number(item.stars)||0;
-            np.hmap[k].skill1 = Number(item.skill1)||0;
+            np.hmap[k].owned = !!p.hmap[k].owned;
+            np.hmap[k].stars = Number(p.hmap[k].stars)||0;
+            np.hmap[k].skill1 = Number(p.hmap[k].skill1)||0;
           }
         }
-        if (p && p.plan && typeof p.plan === "object") np.plan = p.plan;
+        if (p.plan && typeof p.plan === "object") np.plan = p.plan;
         return np;
       });
     } catch(e){}
   }
 
   function syncGAS(){
-    if (!GAS || typeof fetch !== "function") {
-      setStatus("共有URL未設定（端末保存のみ）");
-      return;
-    }
+    if (!GAS) { setStatus("共有URL未設定（端末保存のみ）"); return; }
     setStatus("共有保存中...");
-    fetch(GAS,{
-      method:"POST",
-      mode:"no-cors",
-      headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body:JSON.stringify({data:state.players})
-    }).then(function(){ setStatus("共有保存完了"); }, function(){ setStatus("端末保存完了"); });
+    fetch(GAS,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({data:state.players})})
+      .then(function(){ setStatus("共有保存完了"); }, function(){ setStatus("端末保存完了"); });
   }
 
   function pullGAS(){
-    if (!GAS || typeof fetch !== "function") {
-      setStatus("共有URL未設定");
-      return;
-    }
+    if (!GAS) { setStatus("共有URL未設定"); return; }
     setStatus("取得中...");
-    fetch(GAS + "?t=" + Date.now())
-      .then(function(r){ return r.text(); })
-      .then(function(txt){
-        var j = JSON.parse(txt);
-        var d = j && j.data !== undefined ? (typeof j.data === "string" ? JSON.parse(j.data) : j.data) : j;
-        if (Array.isArray(d) && d.length && d[0] && d[0].hmap) {
-          try {
-            if (typeof localStorage !== "undefined") {
-              localStorage.setItem(KEY, JSON.stringify(d));
-            }
-          } catch(e){}
-          loadLocal();
-          render();
-          setStatus("最新反映完了");
-        } else {
-          setStatus("共有データなし");
-        }
-      })
-      .catch(function(){ setStatus("取得失敗"); });
+    fetch(GAS + "?t=" + Date.now()).then(function(r){ return r.text(); }).then(function(txt){
+      var j = JSON.parse(txt);
+      var d = j && j.data !== undefined ? (typeof j.data === "string" ? JSON.parse(j.data) : j.data) : j;
+      if (Array.isArray(d) && d.length && d[0] && d[0].hmap) {
+        try { localStorage.setItem(KEY, JSON.stringify(d)); } catch(e){}
+        loadLocal(); render(); setStatus("最新反映完了");
+      } else { setStatus("共有データなし"); }
+    }).catch(function(){ setStatus("取得失敗"); });
   }
 
   function heroType(p, name){
     if (BASE[name]) return BASE[name];
-    return normT(p && p.customTypes && p.customTypes[name]);
+    return normT(p.customTypes && p.customTypes[name]);
   }
 
   function allHeroes(p){
     var list = [];
     for (var i = 0; i < HEROES.length; i++) {
       var n = HEROES[i][0];
-      if (!p.hidden || p.hidden.indexOf(n) === -1) {
-        list.push({name:n,type:HEROES[i][1],score:HEROES[i][2],isCustom:false});
-      }
+      if (p.hidden.indexOf(n) === -1) list.push({name:n,type:HEROES[i][1],score:HEROES[i][2],isCustom:false});
     }
-    if (Array.isArray(p.custom)) {
-      for (var c = 0; c < p.custom.length; c++) {
-        var cn = p.custom[c];
-        if (!BASE[cn] && (!p.hidden || p.hidden.indexOf(cn) === -1)) {
-          list.push({name:cn,type:normT(p.customTypes && p.customTypes[cn]),score:72,isCustom:true});
-        }
+    for (var c = 0; c < p.custom.length; c++) {
+      var cn = p.custom[c];
+      if (!BASE[cn] && p.hidden.indexOf(cn) === -1) {
+        list.push({name:cn,type:normT(p.customTypes[cn]),score:72,isCustom:true});
       }
     }
     return list;
@@ -218,7 +177,7 @@ window.onerror = function(m, u, l){
   function ownedList(p){
     var all = allHeroes(p), out = [];
     for (var i = 0; i < all.length; i++) {
-      var h = all[i], st = p.hmap && p.hmap[h.name];
+      var h = all[i], st = p.hmap[h.name];
       if (st && st.owned) {
         var ride = !!RIDE[h.name];
         out.push({
@@ -236,10 +195,7 @@ window.onerror = function(m, u, l){
     for (var i = 0; i < arr.length; i++) {
       var nm = arr[i].name;
       if (isExcludedRally(nm)) continue;
-      if (!used[nm] && arr[i].type === tp) {
-        used[nm] = 1;
-        return nm;
-      }
+      if (!used[nm] && arr[i].type === tp) { used[nm] = 1; return nm; }
     }
     return "";
   }
@@ -247,10 +203,7 @@ window.onerror = function(m, u, l){
   function pickFillType(arr, used, tp){
     for (var i = 0; i < arr.length; i++) {
       var nm = arr[i].name;
-      if (!used[nm] && arr[i].type === tp) {
-        used[nm] = 1;
-        return nm;
-      }
+      if (!used[nm] && arr[i].type === tp) { used[nm] = 1; return nm; }
     }
     return "";
   }
@@ -261,11 +214,7 @@ window.onerror = function(m, u, l){
     var lSort = ow.slice().sort(function(a,b){ return b.leadSc - a.leadSc; });
     var fSort = ow.slice().sort(function(a,b){ return b.fillSc - a.fillSc; });
 
-    var rally = [
-      pickRallyType(rSort, used, "盾兵"),
-      pickRallyType(rSort, used, "槍兵"),
-      pickRallyType(rSort, used, "弓兵")
-    ];
+    var rally = [pickRallyType(rSort,used,"盾兵"),pickRallyType(rSort,used,"槍兵"),pickRallyType(rSort,used,"弓兵")];
     var joiners = [[],[],[],[],[]].map(function(){ return ["","",""]; });
     var joinLeads = ["","","","",""];
 
@@ -291,10 +240,7 @@ window.onerror = function(m, u, l){
       if (!joinLeads[m]) {
         for (var q = 0; q < 3; q++) {
           var cand = joiners[m][q];
-          if (cand && !isExcludedFirst(cand)) {
-            joinLeads[m] = cand;
-            break;
-          }
+          if (cand && !isExcludedFirst(cand)) { joinLeads[m] = cand; break; }
         }
       }
       var lti = joinLeads[m] ? TIDX[heroType(p, joinLeads[m])] : -1;
@@ -308,16 +254,8 @@ window.onerror = function(m, u, l){
     if (!Array.isArray(p.plan.rally) || p.plan.rally.length < 3) p.plan.rally = ["","",""];
     if (!Array.isArray(p.plan.joiners) || p.plan.joiners.length < 5) {
       p.plan.joiners = ["","","","",""].map(function(){ return ["","",""]; });
-    } else {
-      for (var i = 0; i < 5; i++) {
-        if (!Array.isArray(p.plan.joiners[i]) || p.plan.joiners[i].length < 3) {
-          p.plan.joiners[i] = ["","",""];
-        }
-      }
     }
-    if (!Array.isArray(p.plan.joinLeads) || p.plan.joinLeads.length < 5) {
-      p.plan.joinLeads = ["","","","",""];
-    }
+    if (!Array.isArray(p.plan.joinLeads) || p.plan.joinLeads.length < 5) p.plan.joinLeads = ["","","","",""];
     for (var r = 0; r < 3; r++) {
       if (p.plan.rally[r] && isExcludedRally(p.plan.rally[r])) p.plan.rally[r] = "";
     }
@@ -325,9 +263,7 @@ window.onerror = function(m, u, l){
       if (p.plan.joinLeads[j] && isExcludedFirst(p.plan.joinLeads[j])) {
         var oldLd = p.plan.joinLeads[j];
         p.plan.joinLeads[j] = "";
-        for (var s = 0; s < 3; s++) {
-          if (p.plan.joiners[j][s] === oldLd) p.plan.joiners[j][s] = "";
-        }
+        for (var s = 0; s < 3; s++) if (p.plan.joiners[j][s] === oldLd) p.plan.joiners[j][s] = "";
       }
     }
     return p.plan;
@@ -335,9 +271,7 @@ window.onerror = function(m, u, l){
 
   function getFirstHero(p, sq, lead){
     if (lead && !isExcludedFirst(lead)) return lead;
-    for (var i = 0; i < 3; i++) {
-      if (sq[i] && !isExcludedFirst(sq[i])) return sq[i];
-    }
+    for (var i = 0; i < 3; i++) if (sq[i] && !isExcludedFirst(sq[i])) return sq[i];
     return "";
   }
 
@@ -351,21 +285,17 @@ window.onerror = function(m, u, l){
 
   function clearElsewhere(pl, name, skipRole, skipIdx, skipSlot){
     if (!name) return;
-    for (var r = 0; r < 3; r++) {
-      if (!(skipRole === "rally" && skipSlot === r) && pl.rally[r] === name) pl.rally[r] = "";
-    }
+    for (var r = 0; r < 3; r++) if (!(skipRole === "rally" && skipSlot === r) && pl.rally[r] === name) pl.rally[r] = "";
     for (var j = 0; j < 5; j++) {
       if (!(skipRole === "lead" && skipIdx === j) && pl.joinLeads[j] === name) pl.joinLeads[j] = "";
-      for (var s = 0; s < 3; s++) {
-        if (!(skipRole === "join" && skipIdx === j && skipSlot === s) && pl.joiners[j][s] === name) pl.joiners[j][s] = "";
-      }
+      for (var s = 0; s < 3; s++) if (!(skipRole === "join" && skipIdx === j && skipSlot === s) && pl.joiners[j][s] === name) pl.joiners[j][s] = "";
     }
   }
 
   function makeText(p){
     var pl = ensurePlan(p);
-    var lines = ["【熊罠6編成：" + (p.name || "プレイヤー") + "】"];
-    lines.push("■ 集結1（" + (pl.leader || "集結主") + "） 盾 " + (pl.rally[0]||"未設定") + " / 槍 " + (pl.rally[1]||"未設定") + " / 弓 " + (pl.rally[2]||"未設定"));
+    var lines = ["【熊罠6編成：" + p.name + "】"];
+    lines.push("■ 集結1（" + (pl.leader||"集結主") + "） 盾 " + (pl.rally[0]||"未設定") + " / 槍 " + (pl.rally[1]||"未設定") + " / 弓 " + (pl.rally[2]||"未設定"));
     for (var i = 0; i < 5; i++) {
       var sq = pl.joiners[i], ld = getFirstHero(p, sq, pl.joinLeads[i]);
       var ord = orderedTroops(p, sq, ld);
@@ -407,9 +337,7 @@ window.onerror = function(m, u, l){
 
   function renderInput(p){
     var all = allHeroes(p), cnt = 0, visCnt = 0;
-    for (var i = 0; i < all.length; i++) {
-      if (p.hmap && p.hmap[all[i].name] && p.hmap[all[i].name].owned) cnt++;
-    }
+    for (var i = 0; i < all.length; i++) if (p.hmap[all[i].name] && p.hmap[all[i].name].owned) cnt++;
 
     var h = '<div class="box">';
     h += '<div class="row"><span class="lbl">名前</span><input class="in" id="pName" value="'+esc(p.name)+'">';
@@ -434,7 +362,7 @@ window.onerror = function(m, u, l){
 
     var cards = "";
     for (var k = 0; k < all.length; k++) {
-      var item = all[k], st = (p.hmap && p.hmap[item.name]) || {owned:false,stars:0,skill1:0};
+      var item = all[k], st = p.hmap[item.name] || {owned:false,stars:0,skill1:0};
       if (state.ownedOnly && !st.owned) continue;
       if (state.typeTab !== "ALL" && item.type !== state.typeTab) continue;
       visCnt++;
@@ -503,12 +431,7 @@ window.onerror = function(m, u, l){
   }
 
   function render(){
-    var app = document.getElementById("app");
-    if (!app) return;
-    if (!Array.isArray(state.players) || !state.players.length) {
-      state.players = [makePlayer("プレイヤー1")];
-    }
-    var p = state.players[state.pIdx] || state.players[0];
+    var p = state.players[state.pIdx];
     var h = '<div class="row" style="justify-content:space-between"><h1>熊罠 英雄入力＆6編成</h1>';
     h += '<button type="button" class="sub mini" id="openHelpBtn">使い方・仕様</button></div>';
 
@@ -526,67 +449,95 @@ window.onerror = function(m, u, l){
     }
     h += '<button type="button" data-act="addP">+ 人を追加</button></div>';
 
-    if (state.showText) {
-      h += '<div class="box"><textarea class="ta" id="outBox" readonly>'+esc(makeText(p))+'</textarea></div>';
-    }
+    if (state.showText) h += '<div class="box"><textarea class="ta" id="outBox" readonly>'+esc(makeText(p))+'</textarea></div>';
     h += state.tab === "input" ? renderInput(p) : renderPlan(p);
     h += renderHelpModal();
-    app.innerHTML = h;
+    document.getElementById("app").innerHTML = h;
   }
 
-  var appEl = document.getElementById("app");
-  appEl.addEventListener("click", function(e){
-    var t = e.target;
-    if (!t) return;
-    if (t.id === "openHelpBtn") { state.showHelp = true; render(); return; }
-    if (t.id === "closeHelpBtn" || t.id === "helpBg") { state.showHelp = false; render(); return; }
+  var app = document.getElementById("app");
+  app.addEventListener("click", function(e){
+    if (e.target.id === "openHelpBtn") { state.showHelp = true; render(); return; }
+    if (e.target.id === "closeHelpBtn" || e.target.id === "helpBg") { state.showHelp = false; render(); return; }
 
-    var btn = t;
-    while (btn && btn !== appEl && btn.tagName !== "BUTTON") btn = btn.parentNode;
+    var btn = e.target;
+    while (btn && btn !== app && btn.tagName !== "BUTTON") btn = btn.parentNode;
     if (!btn || btn.tagName !== "BUTTON") return;
-    var act = btn.getAttribute("data-act"), v = btn.getAttribute("data-v"), hn = btn.getAttribute("data-h");
-    var p = state.players[state.pIdx] || state.players[0];
+    var act = btn.getAttribute("data-act"), v = btn.getAttribute("data-v"), hn = btn.getAttribute("data-h"), p = state.players[state.pIdx];
 
     if (act === "tab") { state.tab = v; if (v === "plan") ensurePlan(p); render(); }
     else if (act === "ttab") { state.typeTab = v || "ALL"; render(); }
     else if (act === "selP") { state.pIdx = Number(v)||0; render(); }
     else if (act === "addP") { state.players.push(makePlayer("プレイヤー"+(state.players.length+1))); state.pIdx = state.players.length-1; saveLocal("追加しました"); render(); }
-    else if (act === "delP") {
-      if (state.players.length > 1) {
-        state.players.splice(state.pIdx, 1);
-        state.pIdx = 0;
-        saveLocal("削除しました");
-        render();
-      }
-    }
+    else if (act === "delP") { if (state.players.length > 1) { state.players.splice(state.pIdx,1); state.pIdx = 0; saveLocal("削除しました"); render(); } }
     else if (act === "filter") { state.ownedOnly = !state.ownedOnly; render(); }
     else if (act === "addH") {
-      var cn = tr(state.draft);
-      if (!cn) return;
+      var cn = tr(state.draft); if (!cn) return;
       if (!BASE[cn] && p.custom.indexOf(cn) === -1) p.custom.push(cn);
       p.customTypes[cn] = normT(state.draftType);
       p.hidden = p.hidden.filter(function(x){ return x !== cn; });
       p.hmap[cn] = p.hmap[cn] || {owned:true,stars:3,skill1:3};
       p.hmap[cn].owned = true;
-      state.draft = "";
-      p.plan = buildPlan(p);
-      saveLocal(cn + " を追加しました");
-      render();
+      state.draft = ""; p.plan = buildPlan(p); saveLocal(cn + " を追加しました"); render();
     }
-    else if (act === "tp") {
-      p.customTypes[hn] = normT(v);
-      p.plan = buildPlan(p);
-      saveLocal(hn + " を" + v + "に設定");
-      render();
+    else if (act === "tp") { p.customTypes[hn] = normT(v); p.plan = buildPlan(p); saveLocal(hn + " を" + v + "に設定"); render(); }
+    else if (act === "rmH") { if (p.hidden.indexOf(hn) === -1) p.hidden.push(hn); if (p.hmap[hn]) p.hmap[hn].owned = false; p.plan = buildPlan(p); saveLocal(hn + " を削除しました"); render(); }
+    else if (act === "st") { p.hmap[hn] = p.hmap[hn] || {owned:true,stars:0,skill1:0}; p.hmap[hn].stars = Number(v)||0; p.hmap[hn].owned = true; p.plan = buildPlan(p); saveLocal("端末保存完了"); render(); }
+    else if (act === "sk") { p.hmap[hn] = p.hmap[hn] || {owned:true,stars:0,skill1:0}; p.hmap[hn].skill1 = Number(v)||0; p.hmap[hn].owned = true; p.plan = buildPlan(p); saveLocal("端末保存完了"); render(); }
+    else if (act === "replan") { p.plan = buildPlan(p); saveLocal("再編成しました"); render(); }
+    else if (act === "txt") { state.showText = !state.showText; render(); }
+    else if (act === "pull") { pullGAS(); }
+    else if (act === "sync") { syncGAS(); }
+  });
+
+  app.addEventListener("change", function(e){
+    var t = e.target, p = state.players[state.pIdx];
+    if (t.id === "pName") { p.name = tr(t.value) || "プレイヤー"; saveLocal("端末保存完了"); render(); }
+    else if (t.id === "cType") { state.draftType = normT(t.value); }
+    else if (t.id === "plLead") { ensurePlan(p).leader = tr(t.value); saveLocal("端末保存完了"); }
+    else if (t.className.indexOf("js-own") !== -1) {
+      var hn = t.getAttribute("data-h");
+      p.hmap[hn] = p.hmap[hn] || {owned:false,stars:3,skill1:3};
+      p.hmap[hn].owned = !!t.checked;
+      p.plan = buildPlan(p); saveLocal("端末保存完了"); render();
     }
-    else if (act === "rmH") {
-      if (p.hidden.indexOf(hn) === -1) p.hidden.push(hn);
-      if (p.hmap[hn]) p.hmap[hn].owned = false;
-      p.plan = buildPlan(p);
-      saveLocal(hn + " を削除しました");
-      render();
+    else if (t.tagName === "SELECT" && t.getAttribute("data-role")) {
+      var pl = ensurePlan(p);
+      var role = t.getAttribute("data-role"), idx = Number(t.getAttribute("data-idx"))||0, slot = Number(t.getAttribute("data-slot"))||0, val = t.value;
+
+      if (role === "rally") {
+        if (val && isExcludedRally(val)) { setStatus(val + " は集結英雄から除外されています"); render(); return; }
+        if (val) clearElsewhere(pl, val, "rally", 0, slot);
+        pl.rally[slot] = val;
+      } else if (role === "first") {
+        if (val && isExcludedFirst(val)) { setStatus(val + " は第1英雄から除外されています"); render(); return; }
+        var oldLd = pl.joinLeads[idx] || "";
+        if (oldLd && oldLd !== val) {
+          var oldTi = TIDX[heroType(p, oldLd)];
+          if (oldTi >= 0 && pl.joiners[idx][oldTi] === oldLd) pl.joiners[idx][oldTi] = "";
+        }
+        if (val) {
+          clearElsewhere(pl, val, "lead", idx, -1);
+          var newTi = TIDX[heroType(p, val)];
+          if (newTi >= 0) { clearElsewhere(pl, val, "join", idx, newTi); pl.joiners[idx][newTi] = val; }
+        } else if (pl.joiners[idx][slot] === oldLd) pl.joiners[idx][slot] = "";
+        pl.joinLeads[idx] = val;
+      } else if (role === "join") {
+        if (val) clearElsewhere(pl, val, "join", idx, slot);
+        pl.joiners[idx][slot] = val;
+        if (pl.joinLeads[idx] === val && !val) pl.joinLeads[idx] = "";
+      }
+      saveLocal("端末保存完了"); render();
     }
-    else if (act === "st") {
-      p.hmap[hn] = p.hmap[hn] || {owned:true,stars:0,skill1:0};
-      p.hmap[hn].stars = Number(v)||0;
-      p.hmap
+  });
+
+  app.addEventListener("input", function(e){
+    if (e.target && e.target.id === "cName") state.draft = e.target.value;
+  });
+
+  loadLocal();
+  render();
+})();
+</script>
+</body>
+</html>
