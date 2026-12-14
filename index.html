@@ -9,18 +9,176 @@
 body{margin:0;background:#eceff4;color:#1d2633;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:10px}
 .wrap{max-width:560px;margin:0 auto;display:grid;gap:10px}
 h1{margin:0;font-size:17px;font-weight:800}
+h2{margin:0 0 6px;font-size:14px;font-weight:800}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 button{font:inherit;cursor:pointer;border-radius:9px;padding:7px 11px;border:1px solid #cbd2df;background:#fff;color:#1d2633;font-weight:700;font-size:12px}
 button.on{background:#263241;color:#fff;border-color:#263241}
+.card{background:#fff;border:1px solid #cbd2df;border-radius:10px;padding:10px;display:grid;gap:8px}
+textarea,input[type="text"]{width:100%;font:inherit;font-size:12px;padding:7px 8px;border:1px solid #cbd2df;border-radius:8px;background:#fff;color:#1d2633}
+textarea{min-height:96px;resize:vertical}
+.hint{font-size:11px;color:#526071;line-height:1.45}
+.grid6{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.box{border:1px solid #dde3ec;border-radius:8px;padding:8px;background:#f8fafc;display:grid;gap:4px}
+.box-title{font-weight:800;font-size:12px}
+.tag{font-size:11px;padding:2px 6px;border-radius:6px;background:#e6ecf5;display:inline-block}
+.status{font-size:11px;color:#1f5c3a;font-weight:700}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <script>
 (function(){
-  var html = '<div class="row"><h1>熊罠 英雄入力＆6編成</h1></div>'
-    + '<div class="row"><button type="button" class="on">1. 英雄入力</button><button type="button">2. 熊罠6編成</button></div>';
-  document.getElementById("app").innerHTML = html;
+  // 除外対象（「参加先頭」のみ適用。「集結1」は除外しない）
+  var EXCLUDED_FROM_LEADER = ["ヘクトー"];
+
+  var state = {
+    tab: "input", // "input" | "formations"
+    // 1行1名想定のサンプルデータ
+    rally1: ["ヘクトー", "メンバーA", "メンバーB"],
+    leaders: ["ヘクトー", "メンバーC", "メンバーD", "メンバーE"],
+    formations: [], // 6編成データ
+    statusMsg: ""
+  };
+
+  function normalizeName(v) {
+    return String(v || "").trim();
+  }
+
+  function parseLines(text) {
+    return String(text || "")
+      .split(/\r?\n/)
+      .map(normalizeName)
+      .filter(Boolean);
+  }
+
+  /**
+   * 6編成を生成するロジック
+   * - 集結1：ヘクトーを除外しない
+   * - 参加先頭：ヘクトーを除外する
+   */
+  function buildSixFormations(rally1List, leaderList) {
+    // 集結1はそのまま残す（ヘクトーも除外しない）
+    var keptRally1 = rally1List.map(normalizeName).filter(Boolean);
+
+    // 参加先頭からヘクトーを除外
+    var filteredLeaders = leaderList
+      .map(normalizeName)
+      .filter(function(name){
+        return name && EXCLUDED_FROM_LEADER.indexOf(name) === -1;
+      });
+
+    var result = [];
+    for (var i = 0; i < 6; i++) {
+      var rally1Member = keptRally1.length > 0 ? keptRally1[i % keptRally1.length] : "（未設定）";
+      var leaderMember = filteredLeaders.length > 0 ? filteredLeaders[i % filteredLeaders.length] : "（未設定）";
+
+      result.push({
+        no: i + 1,
+        // 1番目（集結1）は除外なし、2番目以降も集結1枠は除外対象外
+        rally1: rally1Member,
+        leader: leaderMember
+      });
+    }
+    return result;
+  }
+
+  function syncFromInputs() {
+    var rEl = document.getElementById("rally1Input");
+    var lEl = document.getElementById("leaderInput");
+    if (rEl) state.rally1 = parseLines(rEl.value);
+    if (lEl) state.leaders = parseLines(lEl.value);
+    state.formations = buildSixFormations(state.rally1, state.leaders);
+  }
+
+  function setStatus(msg) {
+    state.statusMsg = msg;
+    var el = document.getElementById("statusBox");
+    if (el) el.textContent = msg;
+  }
+
+  function saveToGasIfAvailable(payload) {
+    if (typeof google !== "undefined" && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(){
+          setStatus("スプレッドシートへ保存しました（集結1：除外なし／参加先頭：ヘクトー除外）");
+        })
+        .withFailureHandler(function(err){
+          setStatus("GAS保存エラー: " + (err && err.message ? err.message : err));
+        })
+        .saveBearTrapData(payload);
+    } else {
+      setStatus("画面上で反映しました（GAS未接続環境のためローカル表示のみ）");
+    }
+  }
+
+  function render() {
+    if (!state.formations.length) {
+      state.formations = buildSixFormations(state.rally1, state.leaders);
+    }
+
+    var isInput = state.tab === "input";
+    var html = ''
+      + '<div class="row"><h1>熊罠 英雄入力＆6編成</h1></div>'
+      + '<div class="row">'
+      + '  <button type="button" id="btnInput" class="' + (isInput ? "on" : "") + '">1. 英雄入力</button>'
+      + '  <button type="button" id="btnFormations" class="' + (!isInput ? "on" : "") + '">2. 熊罠6編成</button>'
+      + '</div>'
+      + '<div id="statusBox" class="status">' + state.statusMsg + '</div>';
+
+    if (isInput) {
+      html += ''
+        + '<div class="card">'
+        + '  <h2>集結1（1行1名・ヘクトー除外しない）</h2>'
+        + '  <textarea id="rally1Input">' + state.rally1.join("\n") + '</textarea>'
+        + '  <h2>参加先頭（1行1名・ヘクトーを除外）</h2>'
+        + '  <textarea id="leaderInput">' + state.leaders.join("\n") + '</textarea>'
+        + '  <div class="hint">※「参加先頭」からは「ヘクトー」が自動除外されます。「集結1」は除外されません。</div>'
+        + '  <div class="row">'
+        + '    <button type="button" class="on" id="btnApply">編成に反映・保存</button>'
+        + '  </div>'
+        + '</div>';
+    } else {
+      html += '<div class="card"><h2>熊罠6編成 結果</h2><div class="grid6">';
+      for (var i = 0; i < state.formations.length; i++) {
+        var f = state.formations[i];
+        html += ''
+          + '<div class="box">'
+          + '  <div class="box-title">第' + f.no + '編成</div>'
+          + '  <div><span class="tag">集結1</span> ' + f.rally1 + '</div>'
+          + '  <div><span class="tag">参加先頭</span> ' + f.leader + '</div>'
+          + '</div>';
+      }
+      html += '</div></div>';
+    }
+
+    document.getElementById("app").innerHTML = html;
+
+    // イベント登録
+    document.getElementById("btnInput").onclick = function() {
+      state.tab = "input";
+      render();
+    };
+    document.getElementById("btnFormations").onclick = function() {
+      syncFromInputs();
+      state.tab = "formations";
+      render();
+    };
+    var btnApply = document.getElementById("btnApply");
+    if (btnApply) {
+      btnApply.onclick = function() {
+        syncFromInputs();
+        saveToGasIfAvailable({
+          rally1: state.rally1,
+          leaders: state.leaders,
+          formations: state.formations
+        });
+        state.tab = "formations";
+        render();
+      };
+    }
+  }
+
+  render();
 })();
 </script>
 </body>
