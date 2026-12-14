@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>熊罠 英雄入力＆6編成</title>
+<title>熊罠 英雄入力＆6編成（配布版）</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#eceff4;color:#1d2633;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:10px}
@@ -22,6 +22,7 @@ button.mini{padding:4px 7px;font-size:11px;border-radius:6px}
 .lbl{font-size:12px;font-weight:700;color:#5c6678}
 .subtxt{font-size:12px;color:#5c6678}
 input.in{flex:1;min-width:0;max-width:220px;padding:6px 8px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:#1d2633}
+input.in.wide{max-width:none;width:100%}
 .hcard{border:1px solid #e2e7f0;border-radius:10px;padding:9px;background:#fafbfd;display:grid;gap:6px}
 .hcard.owned{background:#fff;border-color:#9dbce0}
 .htop{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
@@ -53,9 +54,12 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 <div class="wrap" id="app"></div>
 <script>
 (function(){
-  var GAS = "https://script.google.com/macros/s/AKfycbzBscNWPyegjaiRxsQWHIYCWDCGbQi93L4M7WlfkCAy-gU81WupLh-_nor4rp6mk3tm/exec";
-  var KEY = "kuma_6squad_hero_lite_v2";
-  var META_KEY = "kuma_6squad_hero_lite_v2_meta";
+  // 配布時にデフォルトURLを入れる場合はここに記入（空文字 "" でも画面の「共有設定」から入力可能）
+  var DEFAULT_GAS = "";
+  var GAS_CFG_KEY = "kuma_dist_gas_url_v1";
+  var KEY = "kuma_dist_6squad_hero_v1";
+  var META_KEY = "kuma_dist_6squad_hero_v1_meta";
+
   var TROOPS = ["盾兵","槍兵","弓兵"];
   var TIDX = {"盾兵":0,"槍兵":1,"弓兵":2};
   var RIDE = {"ジェシー":1,"ジャセル":1,"ソユン":1};
@@ -89,6 +93,22 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   function isExcludedRally(name){ return !!(name && EXCLUDED_RALLY[name]); }
   function isExcludedFirst(name){ return !!(name && EXCLUDED_FIRST[name]); }
 
+  function getGasUrl(){
+    try {
+      var saved = localStorage.getItem(GAS_CFG_KEY);
+      if (saved !== null && tr(saved) !== "") return tr(saved);
+    } catch(e){}
+    return tr(DEFAULT_GAS);
+  }
+
+  function setGasUrl(url){
+    try {
+      var clean = tr(url);
+      if (clean) localStorage.setItem(GAS_CFG_KEY, clean);
+      else localStorage.removeItem(GAS_CFG_KEY);
+    } catch(e){}
+  }
+
   function makePlayer(name){
     var hmap = {};
     for (var i = 0; i < HEROES.length; i++) hmap[HEROES[i][0]] = {owned:false,stars:0,skill1:0};
@@ -96,8 +116,8 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   var state = {
-    tab:"input", typeTab:"ALL", pIdx:0, ownedOnly:false, showText:false, showHelp:false,
-    status:"", draft:"", draftType:"盾兵",
+    tab:"input", typeTab:"ALL", pIdx:0, ownedOnly:false, showText:false, showHelp:false, showCfg:false,
+    status:"", draft:"", draftType:"盾兵", gasDraft:"",
     version:0, remoteVersion:null, hasUnsaved:false,
     noticeType:"", noticeMsg:"",
     players:[makePlayer("プレイヤー1")]
@@ -170,9 +190,10 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   function checkRemoteVersion(onResult){
-    if (!GAS) { if (typeof onResult === "function") onResult(Number(state.version)||0); return; }
-    var sep = GAS.indexOf("?") === -1 ? "?" : "&";
-    fetch(GAS + sep + "mode=version&t=" + Date.now())
+    var gas = getGasUrl();
+    if (!gas) { if (typeof onResult === "function") onResult(Number(state.version)||0); return; }
+    var sep = gas.indexOf("?") === -1 ? "?" : "&";
+    fetch(gas + sep + "mode=version&t=" + Date.now())
       .then(function(r){ return r.text(); })
       .then(function(txt){
         var j = JSON.parse(txt);
@@ -193,7 +214,8 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   function pullGAS(force){
-    if (!GAS) { setStatus("共有URL未設定"); return; }
+    var gas = getGasUrl();
+    if (!gas) { setStatus("共有URL未設定（右上「共有設定」から登録可）"); return; }
     if (!force && state.hasUnsaved) {
       state.noticeType = "remote_newer";
       state.noticeMsg = "未保存の編集内容があります。最新データを取り込むと現在の編集内容は破棄されます。";
@@ -201,8 +223,8 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       return;
     }
     setStatus("取得中...");
-    var sep = GAS.indexOf("?") === -1 ? "?" : "&";
-    fetch(GAS + sep + "t=" + Date.now())
+    var sep = gas.indexOf("?") === -1 ? "?" : "&";
+    fetch(gas + sep + "t=" + Date.now())
       .then(function(r){ return r.text(); })
       .then(function(txt){
         var j = JSON.parse(txt);
@@ -227,7 +249,8 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 
   var isSaving = false;
   function syncGAS(){
-    if (!GAS) { setStatus("共有URL未設定（端末保存のみ）"); return; }
+    var gas = getGasUrl();
+    if (!gas) { setStatus("共有URL未設定（端末保存のみ）"); return; }
     if (isSaving) return;
     setStatus("最新番号を確認中...");
     checkRemoteVersion(function(rv){
@@ -240,7 +263,7 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       }
       isSaving = true;
       setStatus("共有保存中...");
-      fetch(GAS, {
+      fetch(gas, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({ data: state.players, baseVersion: Number(state.version || 0) })
@@ -455,6 +478,19 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       + '</div></div>';
   }
 
+  function renderCfgModal(){
+    if (!state.showCfg) return "";
+    return '<div class="modal-bg" id="cfgBg"><div class="modal">'
+      + '<div class="mhdr"><span>共有設定（GAS WebアプリURL）</span><button type="button" class="mini" id="closeCfgBtn">閉じる</button></div>'
+      + '<div class="mbody" style="display:grid;gap:8px">'
+      + '<div class="subtxt">自分のGoogle Apps ScriptウェブアプリURL（<code>/exec</code>）を登録すると、共有保存・最新取得・更新番号チェックが有効になります。</div>'
+      + '<input class="in wide" id="gasInput" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(state.gasDraft)+'">'
+      + '<div class="row">'
+      + '<button type="button" class="sub" id="saveCfgBtn">保存する</button>'
+      + '<button type="button" class="danger" id="clearCfgBtn">解除</button>'
+      + '</div></div></div></div>';
+  }
+
   function renderHelpModal(){
     if (!state.showHelp) return "";
     return '<div class="modal-bg" id="helpBg"><div class="modal">'
@@ -565,8 +601,11 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   function render(){
     var p = state.players[state.pIdx] || state.players[0];
     var h = '<div class="row" style="justify-content:space-between"><h1>熊罠 英雄入力＆6編成</h1>';
+    h += '<div class="row">';
     h += '<span class="tag">v' + esc(state.version) + (state.hasUnsaved ? '・未保存変更あり' : '') + '</span>';
-    h += '<button type="button" class="sub mini" id="openHelpBtn">使い方・仕様</button></div>';
+    h += '<button type="button" class="mini" id="openCfgBtn">共有設定</button>';
+    h += '<button type="button" class="sub mini" id="openHelpBtn">使い方・仕様</button>';
+    h += '</div></div>';
 
     h += renderNotice();
 
@@ -586,6 +625,7 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 
     if (state.showText) h += '<div class="box"><textarea class="ta" id="outBox" readonly>'+esc(makeText(p))+'</textarea></div>';
     h += state.tab === "input" ? renderInput(p) : renderPlan(p);
+    h += renderCfgModal();
     h += renderHelpModal();
     document.getElementById("app").innerHTML = h;
   }
@@ -594,6 +634,24 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   app.addEventListener("click", function(e){
     if (e.target.id === "openHelpBtn") { state.showHelp = true; render(); return; }
     if (e.target.id === "closeHelpBtn" || e.target.id === "helpBg") { state.showHelp = false; render(); return; }
+    if (e.target.id === "openCfgBtn") { state.gasDraft = getGasUrl(); state.showCfg = true; render(); return; }
+    if (e.target.id === "closeCfgBtn" || e.target.id === "cfgBg") { state.showCfg = false; render(); return; }
+    if (e.target.id === "saveCfgBtn") {
+      setGasUrl(state.gasDraft);
+      state.showCfg = false;
+      render();
+      setStatus("共有URLを保存しました");
+      checkRemoteVersion();
+      return;
+    }
+    if (e.target.id === "clearCfgBtn") {
+      setGasUrl("");
+      state.gasDraft = "";
+      state.showCfg = false;
+      render();
+      setStatus("共有URLを解除しました");
+      return;
+    }
     if (e.target.id === "reloadLatestBtn") { pullGAS(true); return; }
     if (e.target.id === "keepLocalBtn") { state.noticeType = ""; state.noticeMsg = ""; render(); return; }
 
@@ -669,7 +727,9 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   });
 
   app.addEventListener("input", function(e){
-    if (e.target && e.target.id === "cName") state.draft = e.target.value;
+    if (!e.target) return;
+    if (e.target.id === "cName") state.draft = e.target.value;
+    else if (e.target.id === "gasInput") state.gasDraft = e.target.value;
   });
 
   document.addEventListener("visibilitychange", function(){
