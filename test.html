@@ -98,11 +98,8 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   var state = {
     tab:"input", typeTab:"ALL", pIdx:0, ownedOnly:false, showText:false, showHelp:false,
     status:"", draft:"", draftType:"盾兵",
-    version:0,
-    remoteVersion:null,
-    hasUnsaved:false,
-    noticeType:"", // "" | "remote_newer" | "conflict"
-    noticeMsg:"",
+    version:0, remoteVersion:null, hasUnsaved:false,
+    noticeType:"", noticeMsg:"",
     players:[makePlayer("プレイヤー1")]
   };
 
@@ -146,10 +143,7 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   function saveLocal(msg, markUnsaved){
     if (markUnsaved) {
       state.hasUnsaved = true;
-      if (state.noticeType === "conflict") {
-        state.noticeType = "";
-        state.noticeMsg = "";
-      }
+      if (state.noticeType === "conflict") { state.noticeType = ""; state.noticeMsg = ""; }
     }
     try { localStorage.setItem(KEY, JSON.stringify(state.players)); } catch(e){}
     saveLocalMeta();
@@ -171,32 +165,31 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       }
       var raw = localStorage.getItem(KEY);
       if (!raw) return;
-      var arr = JSON.parse(raw);
-      applyPlayersArray(arr);
+      applyPlayersArray(JSON.parse(raw));
     } catch(e){}
   }
 
   function checkRemoteVersion(onResult){
-    if (!GAS) return;
+    if (!GAS) { if (typeof onResult === "function") onResult(Number(state.version)||0); return; }
     var sep = GAS.indexOf("?") === -1 ? "?" : "&";
     fetch(GAS + sep + "mode=version&t=" + Date.now())
       .then(function(r){ return r.text(); })
       .then(function(txt){
         var j = JSON.parse(txt);
-        if (!j || j.ok === false) return;
-        var rv = Number(j.version);
-        if (isNaN(rv)) return;
-        state.remoteVersion = rv;
-        if (rv > Number(state.version || 0)) {
-          if (state.hasUnsaved) {
+        var rv = j && j.ok !== false && j.version !== undefined ? Number(j.version) : NaN;
+        if (!isNaN(rv)) {
+          state.remoteVersion = rv;
+          if (rv > Number(state.version || 0) && state.hasUnsaved) {
             state.noticeType = "remote_newer";
             state.noticeMsg = "サーバーに新しい更新（v" + rv + "）があります。編集中データ（基準v" + state.version + "）は自動上書きされません。";
             render();
           }
+          if (typeof onResult === "function") onResult(rv);
+        } else if (typeof onResult === "function") {
+          onResult(Number(state.version)||0);
         }
-        if (typeof onResult === "function") onResult(rv);
       })
-      .catch(function(){});
+      .catch(function(){ if (typeof onResult === "function") onResult(Number(state.version)||0); });
   }
 
   function pullGAS(force){
@@ -232,8 +225,10 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       .catch(function(){ setStatus("取得失敗"); });
   }
 
+  var isSaving = false;
   function syncGAS(){
     if (!GAS) { setStatus("共有URL未設定（端末保存のみ）"); return; }
+    if (isSaving) return;
     setStatus("最新番号を確認中...");
     checkRemoteVersion(function(rv){
       if (rv > Number(state.version || 0)) {
@@ -243,54 +238,41 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
         render();
         return;
       }
-      doPostSave();
+      isSaving = true;
+      setStatus("共有保存中...");
+      fetch(GAS, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ data: state.players, baseVersion: Number(state.version || 0) })
+      })
+        .then(function(r){ return r.text(); })
+        .then(function(txt){
+          isSaving = false;
+          var res = JSON.parse(txt);
+          if (res && res.ok) {
+            state.version = Number(res.version) || (Number(state.version || 0) + 1);
+            state.remoteVersion = state.version;
+            state.hasUnsaved = false;
+            state.noticeType = "";
+            state.noticeMsg = "";
+            saveLocalMeta();
+            render();
+            setStatus("共有保存完了（v" + state.version + "）");
+          } else if (res && res.code === "CONFLICT") {
+            state.remoteVersion = Number(res.version) || state.remoteVersion;
+            state.noticeType = "conflict";
+            state.noticeMsg = res.error || "更新番号が一致しないため保存を中止しました。";
+            render();
+            setStatus("競合エラー：保存中止");
+          } else {
+            setStatus("保存エラー：" + (res && res.error ? res.error : "不明"));
+          }
+        })
+        .catch(function(){
+          isSaving = false;
+          setStatus("共有保存に失敗しました");
+        });
     });
-    // checkRemoteVersion が失敗/遅延した場合でも保存試行できるようフォールバック
-    setTimeout(function(){
-      if (state.status === "最新番号を確認中...") doPostSave();
-    }, 1500);
-  }
-
-  var isSaving = false;
-  function doPostSave(){
-    if (isSaving) return;
-    isSaving = true;
-    setStatus("共有保存中...");
-    fetch(GAS, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        data: state.players,
-        baseVersion: Number(state.version || 0)
-      })
-    })
-      .then(function(r){ return r.text(); })
-      .then(function(txt){
-        isSaving = false;
-        var res = JSON.parse(txt);
-        if (res && res.ok) {
-          state.version = Number(res.version) || (Number(state.version || 0) + 1);
-          state.remoteVersion = state.version;
-          state.hasUnsaved = false;
-          state.noticeType = "";
-          state.noticeMsg = "";
-          saveLocalMeta();
-          render();
-          setStatus("共有保存完了（v" + state.version + "）");
-        } else if (res && res.code === "CONFLICT") {
-          state.remoteVersion = Number(res.version) || state.remoteVersion;
-          state.noticeType = "conflict";
-          state.noticeMsg = res.error || ("更新番号が一致しないため保存を中止しました（サーバーv" + res.version + " / 手元v" + state.version + "）。");
-          render();
-          setStatus("競合エラー：保存中止");
-        } else {
-          setStatus("保存エラー：" + (res && res.error ? res.error : "不明"));
-        }
-      })
-      .catch(function(){
-        isSaving = false;
-        setStatus("共有保存に失敗しました（通信または応答を確認してください）");
-      });
   }
 
   function heroType(p, name){
@@ -464,26 +446,25 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   function renderNotice(){
     if (!state.noticeType || !state.noticeMsg) return "";
     var cls = state.noticeType === "conflict" ? "alert conflict" : "alert";
-    var h = '<div class="' + cls + '">';
-    h += '<div><strong>' + (state.noticeType === "conflict" ? "保存競合のお知らせ" : "更新通知") + '</strong><br>' + esc(state.noticeMsg) + '</div>';
-    h += '<div class="row">';
-    h += '<button type="button" class="warn mini" id="reloadLatestBtn">最新データを読み込む（編集中は破棄）</button>';
-    h += '<button type="button" class="mini" id="keepLocalBtn">このまま手元に残す</button>';
-    h += '</div></div>';
-    return h;
+    var title = state.noticeType === "conflict" ? "保存競合のお知らせ" : "更新通知";
+    return '<div class="' + cls + '">'
+      + '<div><strong>' + title + '</strong><br>' + esc(state.noticeMsg) + '</div>'
+      + '<div class="row">'
+      + '<button type="button" class="warn mini" id="reloadLatestBtn">最新データを読み込む（編集中は破棄）</button>'
+      + '<button type="button" class="mini" id="keepLocalBtn">このまま手元に残す</button>'
+      + '</div></div>';
   }
 
   function renderHelpModal(){
     if (!state.showHelp) return "";
-    var h = '<div class="modal-bg" id="helpBg"><div class="modal">';
-    h += '<div class="mhdr"><span>使い方・仕様</span><button type="button" class="mini" id="closeHelpBtn">閉じる</button></div>';
-    h += '<div class="mbody">';
-    h += '1. 英雄入力：名前を入力し、所持チェックと★・スキ（0〜5）を設定します。新規英雄は名前＋兵種＋追加で登録できます。<br><br>';
-    h += '2. 熊罠6編成：集結1＋参加5（各3名）を自動編成します。先頭枠を変えると並び順が連動し、重複は自動で外れます。<br><br>';
-    h += '3. テキスト化＆保存：更新番号（v' + esc(state.version) + '）で上書きを防止し、保存前データは履歴シートに自動バックアップされます。編集中のデータは勝手に置き換わりません。<br><br>';
-    h += '4. 除外英雄：ジーナ、ユージーン、クラリス、スミス、チャーリー、セルゲイ、ルム・ボーガン、リンセツ、ローガンは集結・先頭から除外されます。パトリック、バシティ、アクモス、ジャスミン、ジンマン、ヘクトーは参加先頭（第1）から除外されます。';
-    h += '</div></div></div>';
-    return h;
+    return '<div class="modal-bg" id="helpBg"><div class="modal">'
+      + '<div class="mhdr"><span>使い方・仕様</span><button type="button" class="mini" id="closeHelpBtn">閉じる</button></div>'
+      + '<div class="mbody">'
+      + '1. 英雄入力：名前を入力し、所持チェックと★・スキ（0〜5）を設定します。新規英雄は名前＋兵種＋追加で登録できます。<br><br>'
+      + '2. 熊罠6編成：集結1＋参加5（各3名）を自動編成します。先頭枠を変えると並び順が連動し、重複は自動で外れます。<br><br>'
+      + '3. テキスト化＆保存：更新番号（v' + esc(state.version) + '）で上書きを防止し、保存前データは履歴シートに自動バックアップされます。編集中のデータは勝手に置き換わりません。<br><br>'
+      + '4. 除外英雄：ジーナ、ユージーン、クラリス、スミス、チャーリー、セルゲイ、ルム・ボーガン、リンセツ、ローガンは集結・先頭から除外されます。パトリック、バシティ、アクモス、ジャスミン、ジンマン、ヘクトーは参加先頭（第1）から除外されます。'
+      + '</div></div></div>';
   }
 
   function renderInput(p){
@@ -582,7 +563,7 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   function render(){
-    var p = state.players[state.pIdx];
+    var p = state.players[state.pIdx] || state.players[0];
     var h = '<div class="row" style="justify-content:space-between"><h1>熊罠 英雄入力＆6編成</h1>';
     h += '<span class="tag">v' + esc(state.version) + (state.hasUnsaved ? '・未保存変更あり' : '') + '</span>';
     h += '<button type="button" class="sub mini" id="openHelpBtn">使い方・仕様</button></div>';
@@ -659,15 +640,4 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
     }
     else if (t.tagName === "SELECT" && t.getAttribute("data-role")) {
       var pl = ensurePlan(p);
-      var role = t.getAttribute("data-role"), idx = Number(t.getAttribute("data-idx"))||0, slot = Number(t.getAttribute("data-slot"))||0, val = t.value;
-
-      if (role === "rally") {
-        if (val && isExcludedRally(val)) { setStatus(val + " は集結英雄から除外されています"); render(); return; }
-        if (val) clearElsewhere(pl, val, "rally", 0, slot);
-        pl.rally[slot] = val;
-      } else if (role === "first") {
-        if (val && isExcludedFirst(val)) { setStatus(val + " は第1英雄から除外されています"); render(); return; }
-        var oldLd = pl.joinLeads[idx] || "";
-        if (oldLd && oldLd !== val) {
-          var oldTi = TIDX[heroType(p, oldLd)];
-          if (oldTi
+      var role =
