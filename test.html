@@ -640,4 +640,49 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
     }
     else if (t.tagName === "SELECT" && t.getAttribute("data-role")) {
       var pl = ensurePlan(p);
-      var role =
+      var role = t.getAttribute("data-role"), idx = Number(t.getAttribute("data-idx"))||0, slot = Number(t.getAttribute("data-slot"))||0, val = t.value;
+
+      if (role === "rally") {
+        if (val && isExcludedRally(val)) { setStatus(val + " は集結英雄から除外されています"); render(); return; }
+        if (val) clearElsewhere(pl, val, "rally", 0, slot);
+        pl.rally[slot] = val;
+      } else if (role === "first") {
+        if (val && isExcludedFirst(val)) { setStatus(val + " は第1英雄から除外されています"); render(); return; }
+        var oldLd = pl.joinLeads[idx] || "";
+        if (oldLd && oldLd !== val) {
+          var oldTi = TIDX[heroType(p, oldLd)];
+          if (oldTi >= 0 && pl.joiners[idx][oldTi] === oldLd) pl.joiners[idx][oldTi] = "";
+        }
+        if (val) {
+          clearElsewhere(pl, val, "lead", idx, -1);
+          var newTi = TIDX[heroType(p, val)];
+          if (newTi >= 0) { clearElsewhere(pl, val, "join", idx, newTi); pl.joiners[idx][newTi] = val; }
+        } else if (pl.joiners[idx][slot] === oldLd) pl.joiners[idx][slot] = "";
+        pl.joinLeads[idx] = val;
+      } else if (role === "join") {
+        if (val) clearElsewhere(pl, val, "join", idx, slot);
+        pl.joiners[idx][slot] = val;
+        if (pl.joinLeads[idx] === val && !val) pl.joinLeads[idx] = "";
+      }
+      saveLocal("端末保存完了", true); render();
+    }
+  });
+
+  app.addEventListener("input", function(e){
+    if (e.target && e.target.id === "cName") state.draft = e.target.value;
+  });
+
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden) checkRemoteVersion();
+  });
+  window.addEventListener("pageshow", function(){
+    checkRemoteVersion();
+  });
+
+  loadLocal();
+  render();
+  checkRemoteVersion();
+})();
+</script>
+</body>
+</html>
