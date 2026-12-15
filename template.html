@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>熊罠 英雄入力＆6編成（お試し版）</title>
+<title>熊罠 英雄入力＆6編成（配布版）</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#eceff4;color:#1d2633;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:10px}
@@ -14,11 +14,15 @@ button{font:inherit;cursor:pointer;border-radius:9px;padding:7px 11px;border:1px
 button.on{background:#263241;color:#fff;border-color:#263241}
 button.sub{background:#eef4fb;color:#24578a;border-color:#b8cde3}
 button.danger{background:#fff;color:#b4433a;border-color:#e5b4b0}
+button.warn{background:#fff8e7;color:#8a5a00;border-color:#e7c27d}
 button.mini{padding:4px 7px;font-size:11px;border-radius:6px}
 .box{background:#fff;border-radius:12px;padding:12px;display:grid;gap:8px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.alert{background:#fff8e7;border:1px solid #e7c27d;color:#5c3d00;border-radius:12px;padding:10px 12px;display:grid;gap:8px;font-size:12.5px}
+.alert.conflict{background:#fff1f0;border-color:#e5b4b0;color:#7a1f19}
 .lbl{font-size:12px;font-weight:700;color:#5c6678}
 .subtxt{font-size:12px;color:#5c6678}
 input.in{flex:1;min-width:0;max-width:220px;padding:6px 8px;border:1px solid #cfd6e2;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:#1d2633}
+input.in.wide{max-width:none;width:100%}
 .hcard{border:1px solid #e2e7f0;border-radius:10px;padding:9px;background:#fafbfd;display:grid;gap:6px}
 .hcard.owned{background:#fff;border-color:#9dbce0}
 .htop{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
@@ -50,7 +54,12 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 <div class="wrap" id="app"></div>
 <script>
 (function(){
-  var KEY = "kuma_6squad_hero_trial_v1";
+  // 配布時にデフォルトURLを入れる場合はここに記入（空文字 "" でも画面の「共有設定」から入力可能）
+  var DEFAULT_GAS = "";
+  var GAS_CFG_KEY = "kuma_dist_gas_url_v1";
+  var KEY = "kuma_dist_6squad_hero_v1";
+  var META_KEY = "kuma_dist_6squad_hero_v1_meta";
+
   var TROOPS = ["盾兵","槍兵","弓兵"];
   var TIDX = {"盾兵":0,"槍兵":1,"弓兵":2};
   var RIDE = {"ジェシー":1,"ジャセル":1,"ソユン":1};
@@ -61,7 +70,7 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   var EXCLUDED_FIRST = {
     "ジーナ":1,"ユージーン":1,"クラリス":1,"スミス":1,"チャーリー":1,
     "セルゲイ":1,"ルム・ボーガン":1,"リンセツ":1,"ローガン":1,
-    "パトリック":1,"バシティ":1,"アクモス":1,"ジャスミン":1,"ジンマン":1
+    "パトリック":1,"バシティ":1,"アクモス":1,"ジャスミン":1,"ジンマン":1,"ヘクトー":1
   };
   var HEROES = [
     ["ジェシー","槍兵",98],["ジャセル","弓兵",98],["ソユン","弓兵",96],
@@ -84,6 +93,22 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   function isExcludedRally(name){ return !!(name && EXCLUDED_RALLY[name]); }
   function isExcludedFirst(name){ return !!(name && EXCLUDED_FIRST[name]); }
 
+  function getGasUrl(){
+    try {
+      var saved = localStorage.getItem(GAS_CFG_KEY);
+      if (saved !== null && tr(saved) !== "") return tr(saved);
+    } catch(e){}
+    return tr(DEFAULT_GAS);
+  }
+
+  function setGasUrl(url){
+    try {
+      var clean = tr(url);
+      if (clean) localStorage.setItem(GAS_CFG_KEY, clean);
+      else localStorage.removeItem(GAS_CFG_KEY);
+    } catch(e){}
+  }
+
   function makePlayer(name){
     var hmap = {};
     for (var i = 0; i < HEROES.length; i++) hmap[HEROES[i][0]] = {owned:false,stars:0,skill1:0};
@@ -91,8 +116,10 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   var state = {
-    tab:"input", typeTab:"ALL", pIdx:0, ownedOnly:false, showText:false, showHelp:false,
-    status:"", draft:"", draftType:"盾兵",
+    tab:"input", typeTab:"ALL", pIdx:0, ownedOnly:false, showText:false, showHelp:false, showCfg:false,
+    status:"", draft:"", draftType:"盾兵", gasDraft:"",
+    version:0, remoteVersion:null, hasUnsaved:false,
+    noticeType:"", noticeMsg:"",
     players:[makePlayer("プレイヤー1")]
   };
 
@@ -102,35 +129,173 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
     if (el) el.textContent = m;
   }
 
-  function saveLocal(msg){
+  function saveLocalMeta(){
+    try {
+      localStorage.setItem(META_KEY, JSON.stringify({
+        version: Number(state.version) || 0,
+        hasUnsaved: !!state.hasUnsaved
+      }));
+    } catch(e){}
+  }
+
+  function applyPlayersArray(arr){
+    if (!Array.isArray(arr) || !arr.length) return false;
+    state.players = arr.map(function(p, idx){
+      var np = makePlayer(p.name || ("プレイヤー" + (idx + 1)));
+      np.custom = Array.isArray(p.custom) ? p.custom.slice() : [];
+      np.customTypes = (p.customTypes && typeof p.customTypes === "object") ? p.customTypes : {};
+      np.hidden = Array.isArray(p.hidden) ? p.hidden.slice() : [];
+      if (p.hmap) {
+        for (var k in p.hmap) {
+          if (!np.hmap[k]) np.hmap[k] = {owned:false,stars:0,skill1:0};
+          np.hmap[k].owned = !!p.hmap[k].owned;
+          np.hmap[k].stars = Number(p.hmap[k].stars)||0;
+          np.hmap[k].skill1 = Number(p.hmap[k].skill1)||0;
+        }
+      }
+      if (p.plan && typeof p.plan === "object") np.plan = p.plan;
+      return np;
+    });
+    if (state.pIdx >= state.players.length) state.pIdx = 0;
+    return true;
+  }
+
+  function saveLocal(msg, markUnsaved){
+    if (markUnsaved) {
+      state.hasUnsaved = true;
+      if (state.noticeType === "conflict") { state.noticeType = ""; state.noticeMsg = ""; }
+    }
     try { localStorage.setItem(KEY, JSON.stringify(state.players)); } catch(e){}
+    saveLocalMeta();
     if (msg) setStatus(msg);
   }
 
   function loadLocal(){
     try {
-      if (location.search.indexOf("reset=1") !== -1) { localStorage.removeItem(KEY); return; }
+      if (location.search.indexOf("reset=1") !== -1) {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem(META_KEY);
+        return;
+      }
+      var mRaw = localStorage.getItem(META_KEY);
+      if (mRaw) {
+        var mObj = JSON.parse(mRaw);
+        state.version = Number(mObj.version) || 0;
+        state.hasUnsaved = !!mObj.hasUnsaved;
+      }
       var raw = localStorage.getItem(KEY);
       if (!raw) return;
-      var arr = JSON.parse(raw);
-      if (!Array.isArray(arr) || !arr.length) return;
-      state.players = arr.map(function(p, idx){
-        var np = makePlayer(p.name || ("プレイヤー" + (idx + 1)));
-        np.custom = Array.isArray(p.custom) ? p.custom.slice() : [];
-        np.customTypes = (p.customTypes && typeof p.customTypes === "object") ? p.customTypes : {};
-        np.hidden = Array.isArray(p.hidden) ? p.hidden.slice() : [];
-        if (p.hmap) {
-          for (var k in p.hmap) {
-            if (!np.hmap[k]) np.hmap[k] = {owned:false,stars:0,skill1:0};
-            np.hmap[k].owned = !!p.hmap[k].owned;
-            np.hmap[k].stars = Number(p.hmap[k].stars)||0;
-            np.hmap[k].skill1 = Number(p.hmap[k].skill1)||0;
-          }
-        }
-        if (p.plan && typeof p.plan === "object") np.plan = p.plan;
-        return np;
-      });
+      applyPlayersArray(JSON.parse(raw));
     } catch(e){}
+  }
+
+  function checkRemoteVersion(onResult){
+    var gas = getGasUrl();
+    if (!gas) { if (typeof onResult === "function") onResult(Number(state.version)||0); return; }
+    var sep = gas.indexOf("?") === -1 ? "?" : "&";
+    fetch(gas + sep + "mode=version&t=" + Date.now())
+      .then(function(r){ return r.text(); })
+      .then(function(txt){
+        var j = JSON.parse(txt);
+        var rv = j && j.ok !== false && j.version !== undefined ? Number(j.version) : NaN;
+        if (!isNaN(rv)) {
+          state.remoteVersion = rv;
+          if (rv > Number(state.version || 0) && state.hasUnsaved) {
+            state.noticeType = "remote_newer";
+            state.noticeMsg = "サーバーに新しい更新（v" + rv + "）があります。編集中データ（基準v" + state.version + "）は自動上書きされません。";
+            render();
+          }
+          if (typeof onResult === "function") onResult(rv);
+        } else if (typeof onResult === "function") {
+          onResult(Number(state.version)||0);
+        }
+      })
+      .catch(function(){ if (typeof onResult === "function") onResult(Number(state.version)||0); });
+  }
+
+  function pullGAS(force){
+    var gas = getGasUrl();
+    if (!gas) { setStatus("共有URL未設定（右上「共有設定」から登録可）"); return; }
+    if (!force && state.hasUnsaved) {
+      state.noticeType = "remote_newer";
+      state.noticeMsg = "未保存の編集内容があります。最新データを取り込むと現在の編集内容は破棄されます。";
+      render();
+      return;
+    }
+    setStatus("取得中...");
+    var sep = gas.indexOf("?") === -1 ? "?" : "&";
+    fetch(gas + sep + "t=" + Date.now())
+      .then(function(r){ return r.text(); })
+      .then(function(txt){
+        var j = JSON.parse(txt);
+        var d = j && j.data !== undefined ? (typeof j.data === "string" ? JSON.parse(j.data) : j.data) : j;
+        if (Array.isArray(d) && d.length && d[0] && d[0].hmap) {
+          applyPlayersArray(d);
+          state.version = Number(j && j.version !== undefined ? j.version : state.version) || 0;
+          state.remoteVersion = state.version;
+          state.hasUnsaved = false;
+          state.noticeType = "";
+          state.noticeMsg = "";
+          try { localStorage.setItem(KEY, JSON.stringify(state.players)); } catch(e){}
+          saveLocalMeta();
+          render();
+          setStatus("最新反映完了（v" + state.version + "）");
+        } else {
+          setStatus("共有データなし");
+        }
+      })
+      .catch(function(){ setStatus("取得失敗"); });
+  }
+
+  var isSaving = false;
+  function syncGAS(){
+    var gas = getGasUrl();
+    if (!gas) { setStatus("共有URL未設定（端末保存のみ）"); return; }
+    if (isSaving) return;
+    setStatus("最新番号を確認中...");
+    checkRemoteVersion(function(rv){
+      if (rv > Number(state.version || 0)) {
+        state.noticeType = "conflict";
+        state.noticeMsg = "サーバー側が v" + rv + " に更新されています（手元は v" + state.version + "）。上書きを中止しました。";
+        setStatus("競合検知：保存中止");
+        render();
+        return;
+      }
+      isSaving = true;
+      setStatus("共有保存中...");
+      fetch(gas, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ data: state.players, baseVersion: Number(state.version || 0) })
+      })
+        .then(function(r){ return r.text(); })
+        .then(function(txt){
+          isSaving = false;
+          var res = JSON.parse(txt);
+          if (res && res.ok) {
+            state.version = Number(res.version) || (Number(state.version || 0) + 1);
+            state.remoteVersion = state.version;
+            state.hasUnsaved = false;
+            state.noticeType = "";
+            state.noticeMsg = "";
+            saveLocalMeta();
+            render();
+            setStatus("共有保存完了（v" + state.version + "）");
+          } else if (res && res.code === "CONFLICT") {
+            state.remoteVersion = Number(res.version) || state.remoteVersion;
+            state.noticeType = "conflict";
+            state.noticeMsg = res.error || "更新番号が一致しないため保存を中止しました。";
+            render();
+            setStatus("競合エラー：保存中止");
+          } else {
+            setStatus("保存エラー：" + (res && res.error ? res.error : "不明"));
+          }
+        })
+        .catch(function(){
+          isSaving = false;
+          setStatus("共有保存に失敗しました");
+        });
+    });
   }
 
   function heroType(p, name){
@@ -301,17 +466,41 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
     return h.join("");
   }
 
+  function renderNotice(){
+    if (!state.noticeType || !state.noticeMsg) return "";
+    var cls = state.noticeType === "conflict" ? "alert conflict" : "alert";
+    var title = state.noticeType === "conflict" ? "保存競合のお知らせ" : "更新通知";
+    return '<div class="' + cls + '">'
+      + '<div><strong>' + title + '</strong><br>' + esc(state.noticeMsg) + '</div>'
+      + '<div class="row">'
+      + '<button type="button" class="warn mini" id="reloadLatestBtn">最新データを読み込む（編集中は破棄）</button>'
+      + '<button type="button" class="mini" id="keepLocalBtn">このまま手元に残す</button>'
+      + '</div></div>';
+  }
+
+  function renderCfgModal(){
+    if (!state.showCfg) return "";
+    return '<div class="modal-bg" id="cfgBg"><div class="modal">'
+      + '<div class="mhdr"><span>共有設定（GAS WebアプリURL）</span><button type="button" class="mini" id="closeCfgBtn">閉じる</button></div>'
+      + '<div class="mbody" style="display:grid;gap:8px">'
+      + '<div class="subtxt">自分のGoogle Apps ScriptウェブアプリURL（<code>/exec</code>）を登録すると、共有保存・最新取得・更新番号チェックが有効になります。</div>'
+      + '<input class="in wide" id="gasInput" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(state.gasDraft)+'">'
+      + '<div class="row">'
+      + '<button type="button" class="sub" id="saveCfgBtn">保存する</button>'
+      + '<button type="button" class="danger" id="clearCfgBtn">解除</button>'
+      + '</div></div></div></div>';
+  }
+
   function renderHelpModal(){
     if (!state.showHelp) return "";
-    var h = '<div class="modal-bg" id="helpBg"><div class="modal">';
-    h += '<div class="mhdr"><span>使い方・仕様（お試し版）</span><button type="button" class="mini" id="closeHelpBtn">閉じる</button></div>';
-    h += '<div class="mbody">';
-    h += '1. 英雄入力：名前を入力し、所持チェックと★・スキ（0〜5）を設定します。新規英雄は名前＋兵種＋追加で登録できます。<br><br>';
-    h += '2. 熊罠6編成：集結1＋参加5（各3名）を自動編成します。先頭枠を変えると並び順が連動し、重複は自動で外れます。<br><br>';
-    h += '3. 保存について：このお試し版は共有データと連携せず、お使いの端末（ブラウザ内）にのみ保存されます。<br><br>';
-    h += '4. 除外英雄：ジーナ、ユージーン、クラリス、スミス、チャーリー、セルゲイ、ルム・ボーガン、リンセツ、ローガンは集結・先頭から除外されます。パトリック、バシティ、アクモス、ジャスミン、ジンマンは参加先頭（第1）から除外されます。';
-    h += '</div></div></div>';
-    return h;
+    return '<div class="modal-bg" id="helpBg"><div class="modal">'
+      + '<div class="mhdr"><span>使い方・仕様</span><button type="button" class="mini" id="closeHelpBtn">閉じる</button></div>'
+      + '<div class="mbody">'
+      + '1. 英雄入力：名前を入力し、所持チェックと★・スキ（0〜5）を設定します。新規英雄は名前＋兵種＋追加で登録できます。<br><br>'
+      + '2. 熊罠6編成：集結1＋参加5（各3名）を自動編成します。先頭枠を変えると並び順が連動し、重複は自動で外れます。<br><br>'
+      + '3. テキスト化＆保存：更新番号（v' + esc(state.version) + '）で上書きを防止し、保存前データは履歴シートに自動バックアップされます。編集中のデータは勝手に置き換わりません。<br><br>'
+      + '4. 除外英雄：ジーナ、ユージーン、クラリス、スミス、チャーリー、セルゲイ、ルム・ボーガン、リンセツ、ローガンは集結・先頭から除外されます。パトリック、バシティ、アクモス、ジャスミン、ジンマン、ヘクトーは参加先頭（第1）から除外されます。'
+      + '</div></div></div>';
   }
 
   function renderInput(p){
@@ -410,14 +599,22 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   }
 
   function render(){
-    var p = state.players[state.pIdx];
-    var h = '<div class="row" style="justify-content:space-between"><h1>熊罠 英雄入力＆6編成（お試し版）</h1>';
-    h += '<button type="button" class="sub mini" id="openHelpBtn">使い方・仕様</button></div>';
+    var p = state.players[state.pIdx] || state.players[0];
+    var h = '<div class="row" style="justify-content:space-between"><h1>熊罠 英雄入力＆6編成</h1>';
+    h += '<div class="row">';
+    h += '<span class="tag">v' + esc(state.version) + (state.hasUnsaved ? '・未保存変更あり' : '') + '</span>';
+    h += '<button type="button" class="mini" id="openCfgBtn">共有設定</button>';
+    h += '<button type="button" class="sub mini" id="openHelpBtn">使い方・仕様</button>';
+    h += '</div></div>';
+
+    h += renderNotice();
 
     h += '<div class="row">';
     h += '<button type="button" class="'+(state.tab==='input'?'on':'')+'" data-act="tab" data-v="input">1. 英雄入力</button>';
     h += '<button type="button" class="'+(state.tab==='plan'?'on':'')+'" data-act="tab" data-v="plan">2. 熊罠6編成</button>';
     h += '<button type="button" data-act="txt">テキスト化</button>';
+    h += '<button type="button" data-act="pull">最新取得</button>';
+    h += '<button type="button" class="sub" data-act="sync">共有保存</button>';
     h += '<span class="subtxt" id="stMsg">'+esc(state.status)+'</span></div>';
 
     h += '<div class="row">';
@@ -428,6 +625,7 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
 
     if (state.showText) h += '<div class="box"><textarea class="ta" id="outBox" readonly>'+esc(makeText(p))+'</textarea></div>';
     h += state.tab === "input" ? renderInput(p) : renderPlan(p);
+    h += renderCfgModal();
     h += renderHelpModal();
     document.getElementById("app").innerHTML = h;
   }
@@ -436,6 +634,26 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
   app.addEventListener("click", function(e){
     if (e.target.id === "openHelpBtn") { state.showHelp = true; render(); return; }
     if (e.target.id === "closeHelpBtn" || e.target.id === "helpBg") { state.showHelp = false; render(); return; }
+    if (e.target.id === "openCfgBtn") { state.gasDraft = getGasUrl(); state.showCfg = true; render(); return; }
+    if (e.target.id === "closeCfgBtn" || e.target.id === "cfgBg") { state.showCfg = false; render(); return; }
+    if (e.target.id === "saveCfgBtn") {
+      setGasUrl(state.gasDraft);
+      state.showCfg = false;
+      render();
+      setStatus("共有URLを保存しました");
+      checkRemoteVersion();
+      return;
+    }
+    if (e.target.id === "clearCfgBtn") {
+      setGasUrl("");
+      state.gasDraft = "";
+      state.showCfg = false;
+      render();
+      setStatus("共有URLを解除しました");
+      return;
+    }
+    if (e.target.id === "reloadLatestBtn") { pullGAS(true); return; }
+    if (e.target.id === "keepLocalBtn") { state.noticeType = ""; state.noticeMsg = ""; render(); return; }
 
     var btn = e.target;
     while (btn && btn !== app && btn.tagName !== "BUTTON") btn = btn.parentNode;
@@ -445,8 +663,8 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
     if (act === "tab") { state.tab = v; if (v === "plan") ensurePlan(p); render(); }
     else if (act === "ttab") { state.typeTab = v || "ALL"; render(); }
     else if (act === "selP") { state.pIdx = Number(v)||0; render(); }
-    else if (act === "addP") { state.players.push(makePlayer("プレイヤー"+(state.players.length+1))); state.pIdx = state.players.length-1; saveLocal("追加しました"); render(); }
-    else if (act === "delP") { if (state.players.length > 1) { state.players.splice(state.pIdx,1); state.pIdx = 0; saveLocal("削除しました"); render(); } }
+    else if (act === "addP") { state.players.push(makePlayer("プレイヤー"+(state.players.length+1))); state.pIdx = state.players.length-1; saveLocal("追加しました", true); render(); }
+    else if (act === "delP") { if (state.players.length > 1) { state.players.splice(state.pIdx,1); state.pIdx = 0; saveLocal("削除しました", true); render(); } }
     else if (act === "filter") { state.ownedOnly = !state.ownedOnly; render(); }
     else if (act === "addH") {
       var cn = tr(state.draft); if (!cn) return;
@@ -455,26 +673,28 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
       p.hidden = p.hidden.filter(function(x){ return x !== cn; });
       p.hmap[cn] = p.hmap[cn] || {owned:true,stars:3,skill1:3};
       p.hmap[cn].owned = true;
-      state.draft = ""; p.plan = buildPlan(p); saveLocal(cn + " を追加しました"); render();
+      state.draft = ""; p.plan = buildPlan(p); saveLocal(cn + " を追加しました", true); render();
     }
-    else if (act === "tp") { p.customTypes[hn] = normT(v); p.plan = buildPlan(p); saveLocal(hn + " を" + v + "に設定"); render(); }
-    else if (act === "rmH") { if (p.hidden.indexOf(hn) === -1) p.hidden.push(hn); if (p.hmap[hn]) p.hmap[hn].owned = false; p.plan = buildPlan(p); saveLocal(hn + " を削除しました"); render(); }
-    else if (act === "st") { p.hmap[hn] = p.hmap[hn] || {owned:true,stars:0,skill1:0}; p.hmap[hn].stars = Number(v)||0; p.hmap[hn].owned = true; p.plan = buildPlan(p); saveLocal("端末保存完了"); render(); }
-    else if (act === "sk") { p.hmap[hn] = p.hmap[hn] || {owned:true,stars:0,skill1:0}; p.hmap[hn].skill1 = Number(v)||0; p.hmap[hn].owned = true; p.plan = buildPlan(p); saveLocal("端末保存完了"); render(); }
-    else if (act === "replan") { p.plan = buildPlan(p); saveLocal("再編成しました"); render(); }
+    else if (act === "tp") { p.customTypes[hn] = normT(v); p.plan = buildPlan(p); saveLocal(hn + " を" + v + "に設定", true); render(); }
+    else if (act === "rmH") { if (p.hidden.indexOf(hn) === -1) p.hidden.push(hn); if (p.hmap[hn]) p.hmap[hn].owned = false; p.plan = buildPlan(p); saveLocal(hn + " を削除しました", true); render(); }
+    else if (act === "st") { p.hmap[hn] = p.hmap[hn] || {owned:true,stars:0,skill1:0}; p.hmap[hn].stars = Number(v)||0; p.hmap[hn].owned = true; p.plan = buildPlan(p); saveLocal("端末保存完了", true); render(); }
+    else if (act === "sk") { p.hmap[hn] = p.hmap[hn] || {owned:true,stars:0,skill1:0}; p.hmap[hn].skill1 = Number(v)||0; p.hmap[hn].owned = true; p.plan = buildPlan(p); saveLocal("端末保存完了", true); render(); }
+    else if (act === "replan") { p.plan = buildPlan(p); saveLocal("再編成しました", true); render(); }
     else if (act === "txt") { state.showText = !state.showText; render(); }
+    else if (act === "pull") { pullGAS(false); }
+    else if (act === "sync") { syncGAS(); }
   });
 
   app.addEventListener("change", function(e){
     var t = e.target, p = state.players[state.pIdx];
-    if (t.id === "pName") { p.name = tr(t.value) || "プレイヤー"; saveLocal("端末保存完了"); render(); }
+    if (t.id === "pName") { p.name = tr(t.value) || "プレイヤー"; saveLocal("端末保存完了", true); render(); }
     else if (t.id === "cType") { state.draftType = normT(t.value); }
-    else if (t.id === "plLead") { ensurePlan(p).leader = tr(t.value); saveLocal("端末保存完了"); }
+    else if (t.id === "plLead") { ensurePlan(p).leader = tr(t.value); saveLocal("端末保存完了", true); }
     else if (t.className.indexOf("js-own") !== -1) {
       var hn = t.getAttribute("data-h");
       p.hmap[hn] = p.hmap[hn] || {owned:false,stars:3,skill1:3};
       p.hmap[hn].owned = !!t.checked;
-      p.plan = buildPlan(p); saveLocal("端末保存完了"); render();
+      p.plan = buildPlan(p); saveLocal("端末保存完了", true); render();
     }
     else if (t.tagName === "SELECT" && t.getAttribute("data-role")) {
       var pl = ensurePlan(p);
@@ -502,16 +722,26 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
         pl.joiners[idx][slot] = val;
         if (pl.joinLeads[idx] === val && !val) pl.joinLeads[idx] = "";
       }
-      saveLocal("端末保存完了"); render();
+      saveLocal("端末保存完了", true); render();
     }
   });
 
   app.addEventListener("input", function(e){
-    if (e.target && e.target.id === "cName") state.draft = e.target.value;
+    if (!e.target) return;
+    if (e.target.id === "cName") state.draft = e.target.value;
+    else if (e.target.id === "gasInput") state.gasDraft = e.target.value;
+  });
+
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden) checkRemoteVersion();
+  });
+  window.addEventListener("pageshow", function(){
+    checkRemoteVersion();
   });
 
   loadLocal();
   render();
+  checkRemoteVersion();
 })();
 </script>
 </body>
