@@ -244,7 +244,9 @@ textarea.ta{width:100%;min-height:150px;padding:8px;border:1px solid #cfd6e2;bor
           setStatus("共有データなし");
         }
       })
-      .catch(function(){ setStatus("取得失敗"); });
+      .catch(function(err){
+        setStatus("取得失敗: " + (err && err.message ? err.message : String(err)));
+      });
   }
 
   var isSaving = false;
